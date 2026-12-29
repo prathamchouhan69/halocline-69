@@ -1,0 +1,6 @@
+{
+  "name": "Halocline — Double-Entry Personal Ledger",
+  "description": "Mobile-first double-entry personal financial ledger with fast shorthand and Gemini-assisted parsing, daily cash/bank reconciliation, audit logs, and an exportable Google Apps Script + Google Sheets backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

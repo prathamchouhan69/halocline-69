@@ -1,0 +1,399 @@
+import { useEffect, useState } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  ExternalLink,
+  FilePlus2,
+  Link2,
+  LogOut,
+  X,
+} from 'lucide-react';
+import { User } from 'firebase/auth';
+import {
+  clearCachedSheetsToken,
+  initGoogleAuth,
+  signInWithGoogleSheets,
+  signOutGoogleSheets,
+} from '../services/googleAuth';
+import {
+  createLedgerSpreadsheet,
+  fetchSpreadsheetMeta,
+  LinkedSheetMeta,
+  parseSpreadsheetId,
+  pullLedgerFromSheets,
+  pushLedgerToSheets,
+  SheetsApiError,
+  SYNC_TABS,
+} from '../services/sheetsSync';
+import { LedgerState } from '../ledger/types';
+
+interface SheetsSyncModalProps {
+  open: boolean;
+  onClose: () => void;
+  state: LedgerState;
+  onReplaceState: (next: LedgerState) => void;
+  linkedSheet: LinkedSheetMeta | null;
+  onLinkedSheetChange: (meta: LinkedSheetMeta | null) => void;
+}
+
+export function SheetsSyncModal({
+  open,
+  onClose,
+  state,
+  onReplaceState,
+  linkedSheet,
+  onLinkedSheetChange,
+}: SheetsSyncModalProps) {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [isChecking, setIsChecking] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [sheetInput, setSheetInput] = useState(linkedSheet?.spreadsheetId || '');
+  const [newSheetTitle, setNewSheetTitle] = useState('Halocline (Master)');
+  const [confirmAction, setConfirmAction] = useState<'push' | 'pull' | null>(null);
+
+  useEffect(() => {
+    const unsub = initGoogleAuth(({ user: u, accessToken }) => {
+      setUser(u);
+      setToken(accessToken);
+      setIsChecking(false);
+    });
+    return unsub;
+  }, []);
+
+  if (!open) return null;
+
+  const handleAuthError = (err: unknown) => {
+    if (err instanceof SheetsApiError && err.status === 401) {
+      clearCachedSheetsToken();
+      setToken(null);
+      setNotice({ kind: 'err', text: 'Google session expired. Sign in again to continue syncing.' });
+      return;
+    }
+    setNotice({
+      kind: 'err',
+      text: err instanceof Error ? err.message : 'Google Sheets request failed.',
+    });
+  };
+
+  const handleSignIn = async () => {
+    setBusy('signin');
+    setNotice(null);
+    try {
+      const res = await signInWithGoogleSheets();
+      setUser(res.user);
+      setToken(res.accessToken);
+      setNotice({ kind: 'ok', text: `Connected as ${res.user.email || 'Google account'}.` });
+    } catch (err) {
+      handleAuthError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOutGoogleSheets();
+    setUser(null);
+    setToken(null);
+    setNotice(null);
+  };
+
+  const handleCreateSheet = async () => {
+    if (!token) return;
+    setBusy('create');
+    setNotice(null);
+    try {
+      const created = await createLedgerSpreadsheet(newSheetTitle, token);
+      const pushed = await pushLedgerToSheets(created.spreadsheetId, state, token);
+      const meta: LinkedSheetMeta = {
+        spreadsheetId: created.spreadsheetId,
+        title: created.title,
+        spreadsheetUrl: created.spreadsheetUrl,
+        lastSyncedAt: pushed.syncedAt,
+      };
+      onLinkedSheetChange(meta);
+      setSheetInput(created.spreadsheetId);
+      setNotice({
+        kind: 'ok',
+        text: `Created "${created.title}" with ${SYNC_TABS.length} tabs and synced ${pushed.updatedCells} cells.`,
+      });
+    } catch (err) {
+      handleAuthError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleLinkExisting = async () => {
+    if (!token) return;
+    const id = parseSpreadsheetId(sheetInput);
+    if (!id) {
+      setNotice({ kind: 'err', text: 'Paste a valid Google Sheets URL or spreadsheet ID.' });
+      return;
+    }
+    setBusy('link');
+    setNotice(null);
+    try {
+      const info = await fetchSpreadsheetMeta(id, token);
+      onLinkedSheetChange({
+        spreadsheetId: info.spreadsheetId,
+        title: info.title,
+        spreadsheetUrl: info.spreadsheetUrl,
+        lastSyncedAt: linkedSheet?.lastSyncedAt || '',
+      });
+      setNotice({
+        kind: 'ok',
+        text: `Linked "${info.title}" (${info.sheetTitles.length} tabs found). Choose Push or Pull below.`,
+      });
+    } catch (err) {
+      handleAuthError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const executeConfirmedPush = async () => {
+    if (!token || !linkedSheet) return;
+    setConfirmAction(null);
+    setBusy('push');
+    setNotice(null);
+    try {
+      const res = await pushLedgerToSheets(linkedSheet.spreadsheetId, state, token);
+      onLinkedSheetChange({ ...linkedSheet, lastSyncedAt: res.syncedAt });
+      setNotice({
+        kind: 'ok',
+        text: `Pushed ${state.vouchers.length} vouchers and ${state.journal.length} journal lines (${res.updatedCells} cells updated).`,
+      });
+    } catch (err) {
+      handleAuthError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const executeConfirmedPull = async () => {
+    if (!token || !linkedSheet) return;
+    setConfirmAction(null);
+    setBusy('pull');
+    setNotice(null);
+    try {
+      const res = await pullLedgerFromSheets(linkedSheet.spreadsheetId, state, token);
+      onReplaceState(res.state);
+      onLinkedSheetChange({ ...linkedSheet, lastSyncedAt: new Date().toISOString() });
+      setNotice({ kind: 'ok', text: res.summary });
+    } catch (err) {
+      handleAuthError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sheets-modal-title"
+      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+    >
+      <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto space-y-5">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h2 id="sheets-modal-title" className="text-lg font-semibold text-slate-900">
+              Google Sheets Two-Way Sync
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Connect a real Google Sheet to push or pull your immutable Journal, Vouchers, and Party Master.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Google Sheets sync dialog"
+            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {isChecking ? (
+          <p className="text-sm text-slate-500">Checking Google connection...</p>
+        ) : !token ? (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700">
+              Sign in with Google to authorize spreadsheet access. Tokens remain strictly in memory and are cleared when you sign out or reload.
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleSignIn()}
+              disabled={busy === 'signin'}
+              className="w-full min-h-[46px] px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 inline-flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <svg viewBox="0 0 48 48" className="w-5 h-5 shrink-0" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+              </svg>
+              <span>{busy === 'signin' ? 'Signing in...' : 'Sign in with Google'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
+              <span>Signed in as <strong className="text-slate-900">{user?.email || 'Google account'}</strong></span>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="inline-flex items-center gap-1 text-slate-600 hover:text-red-700 font-medium cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign out
+              </button>
+            </div>
+
+            {linkedSheet && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-medium text-emerald-800">Linked Spreadsheet</div>
+                    <div className="text-sm font-semibold text-slate-900 mt-0.5">{linkedSheet.title}</div>
+                    <div className="text-[11px] font-mono text-slate-500 mt-0.5 break-all">
+                      {linkedSheet.spreadsheetId}
+                      {linkedSheet.lastSyncedAt ? ` · Last sync ${linkedSheet.lastSyncedAt.slice(0, 19).replace('T', ' ')}` : ''}
+                    </div>
+                  </div>
+                  <a
+                    href={linkedSheet.spreadsheetUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#0f5132] hover:underline shrink-0"
+                  >
+                    Open
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => setConfirmAction('push')}
+                    className="min-h-[42px] px-4 py-2 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowUpFromLine className="w-4 h-4" />
+                    {busy === 'push' ? 'Pushing...' : 'Push Local → Sheet'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => setConfirmAction('pull')}
+                    className="min-h-[42px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowDownToLine className="w-4 h-4" />
+                    {busy === 'pull' ? 'Pulling...' : 'Pull Sheet → Local'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Confirmation Panel (Mandatory before mutating Sheet or replacing Local) */}
+            {confirmAction && linkedSheet && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+                <div className="text-sm font-semibold text-amber-950">
+                  {confirmAction === 'push'
+                    ? `Update "${linkedSheet.title}" with your local ledger?`
+                    : `Replace local ledger with "${linkedSheet.title}"?`}
+                </div>
+                <p className="text-xs text-amber-900">
+                  {confirmAction === 'push'
+                    ? `This overwrites ${SYNC_TABS.length} tabs (${state.vouchers.length} vouchers, ${state.journal.length} journal lines, ${state.parties.length} parties). Make sure you intended to overwrite the sheet.`
+                    : `This pulls Vouchers, Journal, Party_Master, Memos, Reconciliation, and Audit_Log and validates DR === CR before updating local state.`}
+                </p>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction(null)}
+                    className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void (confirmAction === 'push' ? executeConfirmedPush() : executeConfirmedPull())}
+                    className="px-4 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                  >
+                    {confirmAction === 'push' ? 'Confirm Push' : 'Confirm Pull'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Create new spreadsheet */}
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <label htmlFor="new-sheet-title" className="block text-xs font-semibold text-slate-700">
+                Create a new Halocline Google Sheet
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="new-sheet-title"
+                  value={newSheetTitle}
+                  onChange={(e) => setNewSheetTitle(e.target.value)}
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  placeholder="Halocline (Master)"
+                />
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => void handleCreateSheet()}
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                >
+                  <FilePlus2 className="w-3.5 h-3.5" />
+                  {busy === 'create' ? 'Creating...' : 'Create & Push'}
+                </button>
+              </div>
+            </div>
+
+            {/* Link existing spreadsheet */}
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <label htmlFor="existing-sheet-url" className="block text-xs font-semibold text-slate-700">
+                Or link an existing spreadsheet URL / ID
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="existing-sheet-url"
+                  value={sheetInput}
+                  onChange={(e) => setSheetInput(e.target.value)}
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  placeholder="https://docs.google.com/spreadsheets/d/..."
+                />
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => void handleLinkExisting()}
+                  className="min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  {busy === 'link' ? 'Checking...' : 'Link Sheet'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {notice && (
+          <div
+            role={notice.kind === 'err' ? 'alert' : 'status'}
+            className={`rounded-lg px-3.5 py-2.5 text-xs font-medium ${
+              notice.kind === 'err'
+                ? 'bg-red-50 text-red-800 border border-red-200'
+                : 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+            }`}
+          >
+            {notice.text}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
