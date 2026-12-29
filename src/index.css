@@ -1,17 +1,33 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Manrope:wght@400..800&family=Noto+Sans+Devanagari:wght@400..700&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-body: "DM Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Fraunces", "Noto Sans Devanagari", Georgia, serif;
+  --font-body: "Manrope", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "DM Mono", "Noto Sans Devanagari", ui-monospace, monospace;
+  --color-signal-base: #0c0d16;
+  --color-signal-sidebar: #10111d;
+  --color-signal-panel: #141624;
+  --color-signal-hero: #191731;
+  --color-signal-raised: #22243b;
+  --color-signal-track: #2a2d43;
+  --color-signal-line: #30324a;
+  --color-signal-ink: #f6f3ff;
+  --color-signal-muted: #b5b6ce;
+  --color-signal-accent: #bcabff;
+  --color-signal-accent-hover: #d5caff;
+  --color-signal-action: #1b123a;
+  --color-signal-cyan: #94e1ef;
+  --color-signal-blue: #9eaaff;
+  --color-signal-amber: #f4c78e;
 }
 
 @layer base {
   html,
   body {
     font-family: var(--font-body);
-    background-color: #f6f7f9;
-    color: #0f172a;
+    background-color: var(--color-signal-base);
+    color: var(--color-signal-ink);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
@@ -28,4 +44,15 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(button, a, input, select, textarea, summary):focus-visible {
+    outline: 2px solid #5966e9;
+    outline-offset: 3px;
+  }
+
+  button:not(:disabled) { cursor: pointer; }
 }

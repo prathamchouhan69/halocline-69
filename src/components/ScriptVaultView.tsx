@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, Download, Search } from 'lucide-react';
+import { Check, Copy, Download, Search } from './Mark';
 import { GS_MODULES_A } from '../vault/gsModulesA';
 import { GS_MODULES_B } from '../vault/gsModulesB';
 import { WEB_AND_DOCS } from '../vault/webAndDocs';

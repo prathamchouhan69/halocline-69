@@ -7,7 +7,7 @@ import {
   Link2,
   LogOut,
   X,
-} from 'lucide-react';
+} from './Mark';
 import { User } from 'firebase/auth';
 import {
   clearCachedSheetsToken,

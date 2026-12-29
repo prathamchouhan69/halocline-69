@@ -1,14 +1,6 @@
-import { useEffect, useState } from 'react';
-import {
-  BookOpen,
-  Code2,
-  LayoutDashboard,
-  PenLine,
-  Scale,
-  Sheet,
-} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { createInitialLedgerState } from './ledger/seed';
-import { computeBalances, formatINR } from './ledger/engine';
+import { computeBalances } from './ledger/engine';
 import { LedgerState, VoucherDraft } from './ledger/types';
 import { EntryView } from './components/EntryView';
 import { DashboardView } from './components/DashboardView';
@@ -17,8 +9,10 @@ import { OperationsView } from './components/OperationsView';
 import { ScriptVaultView } from './components/ScriptVaultView';
 import { SheetsSyncModal } from './components/SheetsSyncModal';
 import { LinkedSheetMeta } from './services/sheetsSync';
+import { CommandCentre, subtleButton } from './components/CommandCentre';
+import { Mark, type MarkName } from './components/Mark';
 
-type TabKey = 'entry' | 'dashboard' | 'parties' | 'operations' | 'vault';
+type TabKey = 'overview' | 'entry' | 'dashboard' | 'parties' | 'operations' | 'vault';
 
 const STORAGE_KEY = 'khataledger_state_v1';
 const SHEET_META_KEY = 'khataledger_sheet_meta_v1';
@@ -53,17 +47,24 @@ function loadLinkedSheetMeta(): LinkedSheetMeta | null {
   return null;
 }
 
-const NAV_ITEMS: Array<{ key: TabKey; label: string; shortLabel: string; icon: typeof PenLine }> = [
-  { key: 'entry', label: 'Entry', shortLabel: 'Entry', icon: PenLine },
-  { key: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', icon: LayoutDashboard },
-  { key: 'parties', label: 'Parties & Ledger', shortLabel: 'Parties', icon: BookOpen },
-  { key: 'operations', label: 'Close & Rules', shortLabel: 'Close', icon: Scale },
-  { key: 'vault', label: 'Apps Script', shortLabel: 'Script', icon: Code2 },
+const NAV_ITEMS: { key: TabKey; label: string; icon: MarkName; group: 'Workspace' | 'Tools' }[] = [
+  { key: 'overview', label: 'Overview', icon: 'overview', group: 'Workspace' },
+  { key: 'entry', label: 'Transaction entry', icon: 'entry', group: 'Workspace' },
+  { key: 'parties', label: 'Parties & ledger', icon: 'parties', group: 'Workspace' },
+  { key: 'operations', label: 'Close & rules', icon: 'rules', group: 'Workspace' },
+  { key: 'dashboard', label: 'Reports', icon: 'reports', group: 'Workspace' },
+  { key: 'vault', label: 'Apps Script', icon: 'script', group: 'Tools' },
 ];
 
 export default function App() {
   const [state, setState] = useState<LedgerState>(() => loadInitialState());
-  const [activeTab, setActiveTab] = useState<TabKey>('entry');
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchDialog = useRef<HTMLDialogElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const main = useRef<HTMLElement>(null);
   const [geminiAvailable, setGeminiAvailable] = useState(false);
   const [preselectVoucherId, setPreselectVoucherId] = useState<string | null>(null);
   const [preloadedDraft, setPreloadedDraft] = useState<VoucherDraft | null>(null);
@@ -101,15 +102,41 @@ export default function App() {
   }, []);
 
   const balances = computeBalances(state);
+  const activeLabel = NAV_ITEMS.find(item => item.key === activeTab)?.label;
+  const matchingPages = NAV_ITEMS.filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()));
+
+  const openSearch = () => {
+    setQuery('');
+    if (!searchDialog.current?.open) searchDialog.current?.showModal();
+    searchInput.current?.focus();
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !document.querySelector('[aria-modal="true"], dialog[open]')) {
+        event.preventDefault();
+        openSearch();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const navigate = (tab: TabKey) => {
+    setMenuOpen(false);
+    setActiveTab(tab);
+    window.scrollTo(0, 0);
+    main.current?.focus({ preventScroll: true });
+  };
 
   const handleJumpToCorrection = (voucherId: string) => {
     setPreselectVoucherId(voucherId);
-    setActiveTab('operations');
+    navigate('operations');
   };
 
   const handlePromoteDraft = (draft: VoucherDraft) => {
     setPreloadedDraft(draft);
-    setActiveTab('entry');
+    navigate('entry');
   };
 
   const handleConfirmReset = () => {
@@ -120,60 +147,50 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9] text-slate-900 flex flex-col">
-      {/* Top Bar Contract: single row, 3 clean zones */}
-      <header className="sticky top-0 z-30 h-[56px] md:h-[60px] bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-4 md:gap-8">
-        <button
-          type="button"
-          onClick={() => setActiveTab('entry')}
-          className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          Halocline
+    <div className="min-h-dvh bg-signal-base text-signal-ink md:pl-[218px]">
+      <a href="#workspace-content" className="sr-only z-50 rounded bg-signal-accent px-4 py-3 text-signal-action focus:not-sr-only focus:fixed focus:left-2 focus:top-2">Skip to content</a>
+      <aside id="workspace-nav" className={`${menuOpen ? 'flex' : 'hidden'} fixed inset-x-0 top-[calc(64px+env(safe-area-inset-top))] z-30 max-h-[calc(100dvh-64px)] flex-col overflow-y-auto border-b border-signal-line bg-signal-sidebar px-4 pb-5 md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:max-h-none md:w-[218px] md:border-r md:border-b-0 md:pt-5`}>
+        <button type="button" onClick={() => navigate('overview')} className="mb-7 hidden min-h-11 items-center gap-3 px-1 text-left md:flex">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-signal-accent/45 bg-signal-raised text-signal-accent"><Mark name="brand" className="size-[22px]" /></span>
+          <span><span className="block font-display text-[1.42rem] leading-none tracking-tight">ṚTA <span className="font-body text-sm font-semibold text-signal-muted">by KARM</span></span><span className="mt-1 block text-sm leading-5 text-signal-muted">Business workspace</span></span>
         </button>
-
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
-          {NAV_ITEMS.map((item) => {
-            const active = activeTab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setActiveTab(item.key)}
-                className={`py-1.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'border-[#0f5132] text-[#0f5132]'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+        <nav aria-label="Workspace navigation" className="space-y-6">
+          {(['Workspace', 'Tools'] as const).map(group => (
+            <div key={group}>
+              <p className="mb-2 px-2 pt-2 text-sm font-semibold text-signal-muted">{group}</p>
+              <div className="space-y-1">
+                {NAV_ITEMS.filter(item => item.group === group).map(item => (
+                  <button key={item.key} type="button" aria-current={activeTab === item.key ? 'page' : undefined} onClick={() => navigate(item.key)} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 text-left text-sm font-medium text-signal-muted hover:bg-signal-raised hover:text-signal-ink aria-[current=page]:border-signal-accent/30 aria-[current=page]:bg-signal-raised aria-[current=page]:text-signal-accent">
+                    <Mark name={item.icon} className="size-[17px] shrink-0" />{item.label}
+                  </button>
+                ))}
+                {group === 'Tools' && <button type="button" onClick={() => { setMenuOpen(false); setSheetsOpen(true); }} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-signal-muted hover:bg-signal-raised hover:text-signal-ink"><Mark name="sync" className="size-[17px] shrink-0" /> Google Sheets</button>}
+              </div>
+            </div>
+          ))}
         </nav>
+        <div className="mt-auto hidden pt-8 md:block">
+          <div className="flex items-center gap-3 rounded-xl border border-signal-line bg-signal-panel p-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-signal-raised font-display text-signal-accent">K</span><span className="min-w-0 text-sm"><span className="block font-semibold">Karm Enterprises</span><span className="block text-signal-muted">Local workspace</span></span>
+          </div>
+        </div>
+      </aside>
 
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSheetsOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
-            title={linkedSheet ? `Google Sheet linked: ${linkedSheet.title}` : 'Connect Google Sheets sync'}
-          >
-            <Sheet className="w-3.5 h-3.5 text-[#0f5132]" />
-            <span>Sheets</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('dashboard')}
-            className="text-sm font-mono tabular-nums font-semibold text-[#0f5132] whitespace-nowrap shrink-0 cursor-pointer"
-            title="Net Position Incl. Confirmed Interest"
-          >
-            {formatINR(balances.netInclConfirmedInterest)}
-          </button>
+      <header className="sticky top-0 z-40 flex min-h-[64px] flex-wrap items-center justify-between gap-x-2 border-b border-signal-line bg-signal-base px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2">
+          <button type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-controls="workspace-nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className="grid size-11 shrink-0 place-items-center rounded-lg border border-signal-line text-signal-muted md:hidden"><Mark name={menuOpen ? 'close' : 'menu'} /></button>
+          <button type="button" onClick={() => navigate('overview')} className="min-h-11 font-display text-lg md:hidden">ṚTA <span className="font-body text-sm text-signal-muted">by KARM</span></button>
+          <span className="hidden text-sm text-signal-muted md:inline">Workspace</span><Mark name="chevron" className="hidden size-3.5 text-signal-muted md:inline" /><span className="hidden text-sm font-semibold md:inline">{activeLabel}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button ref={searchButton} type="button" onClick={openSearch} aria-label="Find a page" aria-keyshortcuts="Control+K Meta+K" className={`${subtleButton} min-w-11 max-sm:px-2.5`}><Mark name="search" className="size-[17px] text-signal-muted" /><span className="hidden sm:inline">Find a page</span><kbd className="ml-2 hidden rounded border border-signal-line px-1.5 font-mono text-xs text-signal-muted lg:inline">⌘ K</kbd></button>
+          <button type="button" onClick={() => setSheetsOpen(true)} aria-label={linkedSheet ? 'Google Sheets: linked sheet details' : 'Google Sheets: local ledger'} className={`${subtleButton} min-w-11 max-sm:px-2.5`}><Mark name="sync" className="size-[17px] text-signal-cyan" /><span className="hidden sm:inline">{linkedSheet ? 'Sheet linked' : 'Local ledger'}</span></button>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-[1220px] mx-auto px-4 md:px-6 py-5 pb-24 md:pb-10">
+      <main id="workspace-content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-[1510px] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8">
+        {activeTab === 'overview' && <CommandCentre state={state} balances={balances} openEntry={() => navigate('entry')} openParties={() => navigate('parties')} openRules={() => navigate('operations')} openReports={() => navigate('dashboard')} />}
+        {activeTab !== 'overview' && <div className="min-w-0 rounded-xl bg-slate-50 p-3 text-slate-900 sm:p-5">
         {activeTab === 'entry' && (
           <EntryView
             state={state}
@@ -185,12 +202,15 @@ export default function App() {
           />
         )}
         {activeTab === 'dashboard' && (
+          <>
+          <p className="mb-4 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">The historical net trend and opening bridge include illustrative baseline values. Current balances are from the local ledger.</p>
           <DashboardView
             state={state}
             onResetLedger={() => setConfirmResetOpen(true)}
             onOpenSheetsSync={() => setSheetsOpen(true)}
             linkedSheetTitle={linkedSheet?.title || null}
           />
+          </>
         )}
         {activeTab === 'parties' && (
           <PartiesView
@@ -208,31 +228,17 @@ export default function App() {
           />
         )}
         {activeTab === 'vault' && <ScriptVaultView />}
+        </div>}
       </main>
 
-      {/* Mobile Bottom Navigation (58px, <=15% combined sticky height with 56px top bar) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-[58px] bg-white/95 backdrop-blur-sm border-t border-slate-200 grid grid-cols-5"
-      >
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setActiveTab(item.key)}
-              className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                active ? 'text-[#0f5132]' : 'text-slate-500'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{item.shortLabel}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <dialog ref={searchDialog} aria-labelledby="find-page-title" onClose={() => { if (!main.current?.contains(document.activeElement) && document.activeElement === document.body) searchButton.current?.focus(); }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-signal-line bg-signal-panel p-4 text-signal-ink backdrop:bg-signal-base/80">
+        <div className="flex items-center justify-between gap-3"><h2 id="find-page-title" className="text-xl font-semibold">Find a page</h2><button type="button" aria-label="Close page search" onClick={() => searchDialog.current?.close()} className={`${subtleButton} min-w-11`}><Mark name="close" /></button></div>
+        <form onSubmit={(event) => { event.preventDefault(); if (matchingPages.length) { searchDialog.current?.close(); navigate(matchingPages[0].key); } }}>
+          <input ref={searchInput} aria-label="Filter workspace pages" placeholder="Search workspace pages…" value={query} onChange={event => setQuery(event.target.value)} className="my-3 min-h-11 w-full rounded-lg border border-signal-line bg-signal-base px-3 text-sm placeholder:text-signal-muted" />
+          {matchingPages.map(item => <button type="button" key={item.key} onClick={() => { searchDialog.current?.close(); navigate(item.key); }} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm hover:bg-signal-raised"><Mark name={item.icon} className="size-[17px] text-signal-accent" />{item.label}</button>)}
+          {!matchingPages.length && <p role="status" className="p-2 text-sm text-signal-muted">No matching pages. Try a different search.</p>}
+        </form>
+      </dialog>
 
       {/* Google Sheets Two-Way Sync Modal */}
       <SheetsSyncModal

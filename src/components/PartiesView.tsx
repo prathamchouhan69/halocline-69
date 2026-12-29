@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, Plus, Search } from 'lucide-react';
+import { ArrowUpRight, Plus, Search } from './Mark';
 import {
   addParty,
   computeBalances,
