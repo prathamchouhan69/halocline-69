@@ -45,14 +45,14 @@ export function ScriptVaultView() {
   const handleDownloadBundle = () => {
     const bundle = JSON.stringify(
       {
-        name: 'Halocline Google Apps Script Bundle',
+        name: 'ṚTA by KARM Google Apps Script Bundle',
         fileCount: ALL_FILES.length,
         files: ALL_FILES.map((f) => ({ filename: f.filename, category: f.category, content: f.code })),
       },
       null,
       2,
     );
-    triggerDownload('Halocline_AppsScript_Bundle.json', bundle);
+    triggerDownload('RTA_by_KARM_AppsScript_Bundle.json', bundle);
   };
 
   return (
@@ -94,7 +94,7 @@ export function ScriptVaultView() {
                 type="button"
                 onClick={() => setCategory(cat)}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer ${
-                  category === cat ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  category === cat ? 'bg-[#0f5132] text-white font-semibold' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 {cat === 'all' ? 'All' : cat}
@@ -122,12 +122,12 @@ export function ScriptVaultView() {
         </aside>
 
         <section className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-slate-50">
-            <div>
+          <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 px-4 py-3 border-b border-slate-200 bg-slate-50">
+            <div className="min-w-0 flex-1">
               <h3 className="text-sm font-mono font-semibold text-slate-900">{activeFile.filename}</h3>
-              <p className="text-xs text-slate-500">{activeFile.summary}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{activeFile.summary}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => void handleCopy()}

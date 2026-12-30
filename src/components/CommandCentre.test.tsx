@@ -20,7 +20,7 @@ test('overview shows the existing ledger balances and identifies starter data', 
   for (const value of [balances.netInclConfirmedInterest, balances.totalLiquid, balances.debtorsPrincipal, balances.creditorsPrincipal, balances.cash, balances.axis, balances.uco]) {
     assert.ok(page.includes(formatINR(value)), `Missing ledger amount ${formatINR(value)}`);
   }
-  assert.match(page, /Starter opening balances · Not synced to Zoho Books/);
+  assert.match(page, /Starter opening balances · Not synced to Google Sheets/);
   assert.match(page, /Debits and credits are balanced/);
   assert.equal([...page.matchAll(/aria-pressed="false"/g)].length, 3);
 });

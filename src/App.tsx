@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createInitialLedgerState } from './ledger/seed';
 import { computeBalances } from './ledger/engine';
 import { LedgerState, VoucherDraft } from './ledger/types';
@@ -18,12 +18,30 @@ const SheetsSyncModal = lazy(() => import('./components/SheetsSyncModal').then(m
 const STORAGE_KEY = 'khataledger_state_v1';
 const SHEET_META_KEY = 'khataledger_sheet_meta_v1';
 
+function isValidLedgerState(value: unknown): value is LedgerState {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as Partial<LedgerState>;
+  return (
+    Array.isArray(s.journal) &&
+    Array.isArray(s.parties) &&
+    Array.isArray(s.vouchers) &&
+    Array.isArray(s.pendingTransfers) &&
+    Array.isArray(s.reconciliations) &&
+    Array.isArray(s.unreconciled) &&
+    Array.isArray(s.futureMemos) &&
+    Array.isArray(s.corrections) &&
+    Array.isArray(s.auditLog) &&
+    Array.isArray(s.postedIdempotencyKeys) &&
+    Boolean(s.controls && typeof s.controls === 'object')
+  );
+}
+
 function loadInitialState(): LedgerState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as LedgerState;
-      if (parsed && Array.isArray(parsed.journal) && Array.isArray(parsed.parties)) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isValidLedgerState(parsed)) {
         return parsed;
       }
     }
@@ -31,6 +49,54 @@ function loadInitialState(): LedgerState {
     // Fall back to opening balance seed if storage is unavailable or corrupt
   }
   return createInitialLedgerState();
+}
+
+class WorkspaceErrorBoundary extends Component<
+  { children: ReactNode; onRecover: () => void },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(err: unknown) {
+    console.error('Workspace render error:', err);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div role="alert" className="mx-auto max-w-lg rounded-2xl border border-signal-line bg-signal-panel p-6 text-signal-ink">
+          <h2 className="font-display text-xl font-semibold">Something interrupted this view</h2>
+          <p className="mt-2 text-sm text-signal-muted">
+            Your saved ledger data is untouched. Try returning to the overview or reload the page.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false });
+                this.props.onRecover();
+              }}
+              className="min-h-11 rounded-lg bg-signal-accent px-4 text-sm font-bold text-signal-action hover:bg-signal-accent-hover"
+            >
+              Return to Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className={subtleButton}
+            >
+              Reload app
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 function loadLinkedSheetMeta(): LinkedSheetMeta | null {
@@ -175,7 +241,7 @@ export default function App() {
       <aside id="workspace-nav" className={`${menuOpen ? 'flex' : 'hidden'} fixed inset-x-0 top-[calc(64px+env(safe-area-inset-top))] z-30 max-h-[calc(100dvh-64px)] flex-col overflow-y-auto border-b border-signal-line bg-signal-sidebar px-4 pb-5 md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:max-h-none md:w-[218px] md:border-r md:border-b-0 md:pt-5`}>
         <button type="button" onClick={() => navigate('overview')} className="mb-7 hidden min-h-11 items-center gap-3 px-1 text-left md:flex">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-signal-accent/45 bg-signal-raised text-signal-accent"><Mark name="brand" className="size-[22px]" /></span>
-          <span><span className="block font-display text-[1.42rem] leading-none tracking-tight">ṚTA <span className="font-body text-sm font-semibold text-signal-muted">by KARM</span></span><span className="mt-1 block text-sm leading-5 text-signal-muted">Business workspace</span></span>
+          <span><span className="block font-display text-[1.42rem] leading-none tracking-tight">ṚTA <span className="font-body text-sm font-semibold text-signal-muted">by KARM</span></span><span className="mt-1 block whitespace-nowrap text-xs leading-5 text-signal-muted">Finance workspace</span></span>
         </button>
         <nav aria-label="Workspace navigation" className="space-y-6">
           {(['Workspace', 'Tools'] as const).map(group => (
@@ -212,7 +278,8 @@ export default function App() {
       </header>
 
       <main id="workspace-content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-[1510px] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8">
-        {activeTab === 'overview' && <CommandCentre state={state} balances={balances} openEntry={() => navigate('entry')} openParties={() => navigate('parties')} openMemos={() => navigate('parties', true)} openRules={() => navigate('operations')} openReports={() => navigate('dashboard')} />}
+        <WorkspaceErrorBoundary onRecover={() => navigate('overview')}>
+        {activeTab === 'overview' && <CommandCentre state={state} balances={balances} linkedSheetTitle={linkedSheet?.title || null} openEntry={() => navigate('entry')} openParties={() => navigate('parties')} openMemos={() => navigate('parties', true)} openRules={() => navigate('operations')} openReports={() => navigate('dashboard')} />}
         {activeTab !== 'overview' && <div className="ledger-skin min-w-0">
         <header className="mb-6 flex items-center gap-3 border-b border-signal-line pb-5">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-signal-line bg-signal-panel text-signal-accent"><Mark name={NAV_ITEMS.find(item => item.key === activeTab)?.icon ?? 'overview'} /></span>
@@ -260,9 +327,10 @@ export default function App() {
         {activeTab === 'vault' && <ScriptVaultView />}
         </Suspense>
         </div>}
+        </WorkspaceErrorBoundary>
       </main>
 
-      <dialog ref={searchDialog} aria-labelledby="find-page-title" onClose={() => { if (!main.current?.contains(document.activeElement) && document.activeElement === document.body) searchButton.current?.focus(); }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-signal-line bg-signal-panel p-4 text-signal-ink backdrop:bg-signal-base/80">
+      <dialog ref={searchDialog} aria-labelledby="find-page-title" onClick={(e) => { if (e.target === searchDialog.current) searchDialog.current?.close(); }} onClose={() => { if (!main.current?.contains(document.activeElement) && document.activeElement === document.body) searchButton.current?.focus(); }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-signal-line bg-signal-panel p-4 text-signal-ink backdrop:bg-signal-base/80">
         <div className="flex items-center justify-between gap-3"><h2 id="find-page-title" className="text-xl font-semibold">Find a page</h2><button type="button" aria-label="Close page search" onClick={() => searchDialog.current?.close()} className={`${subtleButton} min-w-11`}><Mark name="close" /></button></div>
         <form onSubmit={(event) => { event.preventDefault(); if (matchingPages.length) { searchDialog.current?.close(); navigate(matchingPages[0].key); } }}>
           <input ref={searchInput} aria-label="Filter workspace pages" placeholder="Search workspace pages…" value={query} onChange={event => setQuery(event.target.value)} className="my-3 min-h-11 w-full rounded-lg border border-signal-line bg-signal-base px-3 text-sm placeholder:text-signal-muted" />
@@ -285,7 +353,8 @@ export default function App() {
         <dialog
           ref={resetDialog}
           aria-labelledby="reset-dialog-title"
-          className="ledger-skin m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-signal-line bg-signal-panel p-5 text-signal-ink shadow-xl backdrop:bg-signal-base/80"
+          onClick={(e) => { if (e.target === resetDialog.current) resetDialog.current?.close(); }}
+          className="ledger-skin m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-signal-line bg-signal-panel p-5 text-signal-ink shadow-2xl shadow-black/70 backdrop:bg-signal-base/85"
         >
             <h2 id="reset-dialog-title" className="text-base font-semibold text-slate-900">
               Reset Ledger to Opening Balance?

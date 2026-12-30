@@ -51,6 +51,7 @@ function SignalField({ balanced }: { balanced: boolean }) {
 type Props = {
   state: LedgerState;
   balances: LedgerBalances;
+  linkedSheetTitle?: string | null;
   openEntry: () => void;
   openReports: () => void;
   openParties: () => void;
@@ -58,7 +59,7 @@ type Props = {
   openRules: () => void;
 };
 
-export function CommandCentre({ state, balances: b, openEntry, openReports, openParties, openMemos, openRules }: Props) {
+export function CommandCentre({ state, balances: b, linkedSheetTitle, openEntry, openReports, openParties, openMemos, openRules }: Props) {
   const [activeAccount, setActiveAccount] = useState<number | null>(null);
   const accounts = [
     { label: 'Cash in hand', value: b.cash, fill: 'bg-signal-accent' },
@@ -153,7 +154,7 @@ export function CommandCentre({ state, balances: b, openEntry, openReports, open
 
       <section aria-labelledby="activity-title" className={`${panel} min-w-0 p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div><h2 id="activity-title" className="text-xl font-semibold text-signal-ink">Recent activity</h2><p className="mt-1 text-sm text-signal-muted">{openingOnly ? 'Starter opening balances · Not synced to Zoho Books' : 'Latest vouchers in the local ledger'}</p></div>
+          <div><h2 id="activity-title" className="text-xl font-semibold text-signal-ink">Recent activity</h2><p className="mt-1 text-sm text-signal-muted">{openingOnly ? `Starter opening balances · ${linkedSheetTitle ? `Linked to ${linkedSheetTitle}` : 'Not synced to Google Sheets'}` : 'Latest vouchers in the local ledger'}</p></div>
           <button type="button" onClick={openReports} className={subtleButton}>View ledger <Mark name="right" className="size-4" /></button>
         </div>
         {recent.length ? (

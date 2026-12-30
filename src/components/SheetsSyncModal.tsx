@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -50,8 +50,12 @@ export function SheetsSyncModal({
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sheetInput, setSheetInput] = useState(linkedSheet?.spreadsheetId || '');
-  const [newSheetTitle, setNewSheetTitle] = useState('Halocline (Master)');
+  const [newSheetTitle, setNewSheetTitle] = useState('RTA by KARM (Master)');
   const [confirmAction, setConfirmAction] = useState<'push' | 'pull' | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const confirmActionRef = useRef<'push' | 'pull' | null>(null);
+  confirmActionRef.current = confirmAction;
 
   useEffect(() => {
     const unsub = initGoogleAuth(({ user: u, accessToken }) => {
@@ -61,6 +65,28 @@ export function SheetsSyncModal({
     });
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    lastFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        if (confirmActionRef.current) {
+          setConfirmAction(null);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      lastFocusedRef.current?.focus();
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -194,6 +220,12 @@ export function SheetsSyncModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="sheets-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          if (confirmAction) setConfirmAction(null);
+          else onClose();
+        }
+      }}
       className="ledger-skin fixed inset-0 z-50 flex items-center justify-center bg-signal-base/80 p-4 backdrop-blur-sm"
     >
       <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto space-y-5">
@@ -207,6 +239,7 @@ export function SheetsSyncModal({
             </p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close Google Sheets sync dialog"
@@ -332,7 +365,7 @@ export function SheetsSyncModal({
             {/* Create new spreadsheet */}
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <label htmlFor="new-sheet-title" className="block text-xs font-semibold text-slate-700">
-                Create a new Halocline Google Sheet
+                Create a new ṚTA by KARM Google Sheet
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -340,7 +373,7 @@ export function SheetsSyncModal({
                   value={newSheetTitle}
                   onChange={(e) => setNewSheetTitle(e.target.value)}
                   className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  placeholder="Halocline (Master)"
+                  placeholder="RTA by KARM (Master)"
                 />
                 <button
                   type="button"

@@ -158,7 +158,7 @@ export function DashboardView({
 
   const handleExportJournalCsv = () => {
     const csv = exportSheetCsv(state.journal.map((j) => ({ ...j })));
-    downloadText('Halocline_Journal.csv', csv);
+    downloadText('RTA_by_KARM_Journal.csv', csv);
   };
 
   const handleExportPartiesCsv = () => {
@@ -176,7 +176,7 @@ export function DashboardView({
         Alert: p.alert,
       })),
     );
-    downloadText('Halocline_Party_Master.csv', csv);
+    downloadText('RTA_by_KARM_Party_Master.csv', csv);
   };
 
   const kpis: Array<{ label: string; value: string; note: string; accent?: string }> = [
@@ -445,7 +445,7 @@ export function DashboardView({
                       x={x + barW / 2}
                       y={Math.max(12, yTop - 5)}
                       textAnchor="middle"
-                      fontSize="9.5"
+                      fontSize="10.5"
                       fontWeight="600"
                       fill={bar.kind === 'delta' && bar.value < 0 ? 'var(--color-signal-rose)' : 'var(--color-signal-ink)'}
                       className="font-mono"
@@ -680,12 +680,12 @@ export function DashboardView({
                 const suffix = dateRange.from || dateRange.to ? `_${dateRange.from || 'start'}_to_${dateRange.to || 'end'}` : '';
                 if (ledgerView === 'vouchers') {
                   downloadText(
-                    `Halocline_Vouchers${suffix}.csv`,
+                    `RTA_by_KARM_Vouchers${suffix}.csv`,
                     exportSheetCsv(filteredVouchers.map((v) => ({ ...v }))),
                   );
                 } else {
                   downloadText(
-                    `Halocline_Journal${suffix}.csv`,
+                    `RTA_by_KARM_Journal${suffix}.csv`,
                     exportSheetCsv(filteredJournal.map((j) => ({ ...j }))),
                   );
                 }

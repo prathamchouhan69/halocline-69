@@ -102,7 +102,7 @@ export async function createLedgerSpreadsheet(
   accessToken: string,
 ): Promise<{ spreadsheetId: string; title: string; spreadsheetUrl: string }> {
   const body = {
-    properties: { title: title.trim() || 'Halocline (Master)' },
+    properties: { title: title.trim() || 'RTA by KARM (Master)' },
     sheets: SYNC_TABS.map((name, idx) => ({
       properties: {
         title: name,
