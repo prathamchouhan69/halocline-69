@@ -13,9 +13,8 @@ const showDate = (date: string) => {
   return Number.isFinite(parsed.valueOf()) ? dateFormat.format(parsed) : date;
 };
 
-function SignalField() {
-  // Nested orbital paths use golden-angle spacing, like the seeds in a sunflower.
-  const orbits = Array.from({ length: 29 }, (_, index) => {
+// Nested orbital paths use golden-angle spacing, like the seeds in a sunflower.
+const orbits = Array.from({ length: 29 }, (_, index) => {
     const angle = index * Math.PI * (3 - Math.sqrt(5));
     const points = Array.from({ length: 101 }, (_, step) => {
       const t = (step / 100) * Math.PI * 2;
@@ -26,7 +25,9 @@ function SignalField() {
       return `${(218 + x * Math.cos(tilt) - (y + wobble) * Math.sin(tilt)).toFixed(1)},${(139 + x * Math.sin(tilt) + (y + wobble) * Math.cos(tilt)).toFixed(1)}`;
     });
     return points.join(' ');
-  });
+});
+
+function SignalField({ balanced }: { balanced: boolean }) {
   return (
     <svg viewBox="0 0 440 280" aria-hidden="true" className="pointer-events-none absolute -right-23 -top-11 h-[340px] w-[540px] sm:-right-5 sm:-top-13 lg:right-1 lg:w-[570px]">
       <defs>
@@ -41,7 +42,7 @@ function SignalField() {
       <circle cx="218" cy="139" r="129" fill="none" stroke="#9994fa" strokeOpacity=".32" strokeDasharray="1 5" />
       <path d="M56 139h324M218 8v262" stroke="#9994fa" strokeOpacity=".19" strokeDasharray="3 6" />
       {orbits.map((points, index) => <polyline key={index} points={points} fill="none" stroke="url(#orb-lines)" strokeWidth=".7" opacity={.29 + (index % 6) / 15} />)}
-      <circle cx="329" cy="91" r="2.4" fill="#e0dcff" /><circle cx="110" cy="195" r="1.8" fill="#a5e7fa" />
+      <circle cx="329" cy="91" r="2.4" fill="#e0dcff" /><circle cx={balanced ? 107 : 130} cy={balanced ? 187 : 202} r="2.4" fill={balanced ? 'var(--color-signal-cyan)' : 'var(--color-signal-amber)'} />
       <path d="M372 61h10m-5-5v10M62 209h10m-5-5v10" stroke="#a9a6dc" strokeOpacity=".7" />
     </svg>
   );
@@ -53,10 +54,11 @@ type Props = {
   openEntry: () => void;
   openReports: () => void;
   openParties: () => void;
+  openMemos: () => void;
   openRules: () => void;
 };
 
-export function CommandCentre({ state, balances: b, openEntry, openReports, openParties, openRules }: Props) {
+export function CommandCentre({ state, balances: b, openEntry, openReports, openParties, openMemos, openRules }: Props) {
   const [activeAccount, setActiveAccount] = useState<number | null>(null);
   const accounts = [
     { label: 'Cash in hand', value: b.cash, fill: 'bg-signal-accent' },
@@ -70,10 +72,10 @@ export function CommandCentre({ state, balances: b, openEntry, openReports, open
     { label: 'Receivables', value: b.debtorsPrincipal, note: 'Principal owed to you', icon: 'incoming', colour: 'text-signal-blue', action: openParties },
     { label: 'Payables', value: b.creditorsPrincipal, note: 'Principal owed by you', icon: 'outgoing', colour: 'text-signal-amber', action: openParties },
   ];
-  const queue: { label: string; count: number; icon: MarkName; colour: string }[] = [
-    { label: 'Pending transfers', count: state.pendingTransfers.filter(t => t.status === 'PENDING').length, icon: 'transfer', colour: 'text-signal-blue' },
-    { label: 'Unreconciled items', count: state.unreconciled.filter(d => d.status === 'UNRESOLVED').length, icon: 'rules', colour: 'text-signal-amber' },
-    { label: 'Future memos', count: state.futureMemos.filter(m => m.status !== 'PROMOTED').length, icon: 'note', colour: 'text-signal-accent' },
+  const queue: { label: string; count: number; icon: MarkName; colour: string; action: () => void }[] = [
+    { label: 'Pending transfers', count: state.pendingTransfers.filter(t => t.status === 'PENDING').length, icon: 'transfer', colour: 'text-signal-blue', action: openRules },
+    { label: 'Unreconciled items', count: state.unreconciled.filter(d => d.status === 'UNRESOLVED').length, icon: 'rules', colour: 'text-signal-amber', action: openRules },
+    { label: 'Future memos', count: state.futureMemos.filter(m => m.status !== 'PROMOTED').length, icon: 'note', colour: 'text-signal-accent', action: openMemos },
   ];
   const recent = state.vouchers.slice(-4).reverse();
   const openingOnly = state.vouchers.length > 0 && state.vouchers.every(v => v.mode === 'OPENING');
@@ -81,13 +83,17 @@ export function CommandCentre({ state, balances: b, openEntry, openReports, open
   return (
     <div className="space-y-5">
       <section aria-labelledby="overview-title" className="relative isolate flex min-h-[245px] flex-col justify-center overflow-hidden rounded-2xl border border-signal-line bg-signal-hero px-5 py-7 sm:px-8">
-        <div className="absolute inset-y-0 right-0 -z-10 hidden w-[65%] sm:block"><SignalField /></div>
+        <div className="absolute inset-y-0 right-0 -z-10 hidden w-[65%] sm:block"><SignalField balanced={b.isBalanced} /></div>
         <div className="relative max-w-[430px]">
           <div className="mb-4 flex items-center gap-2 font-mono text-xs font-semibold tracking-[.15em] text-signal-accent"><span className="h-1.5 w-1.5 rotate-45 bg-current" /> FINANCE / COMMAND CENTRE</div>
           <h1 id="overview-title" className="font-display text-[2.7rem] leading-[.98] tracking-[-.045em] text-signal-ink sm:text-[3.45rem]">Financial <span className="italic text-signal-accent">overview.</span></h1>
           <p className="mt-4 max-w-[350px] text-sm leading-6 text-signal-muted">See where your money sits, what’s due, and what needs your attention.</p>
           <button type="button" onClick={openEntry} className={`${primaryButton} mt-5`}><Mark name="plus" className="size-[17px]" /> New entry</button>
         </div>
+        <button type="button" onClick={openReports} aria-label={`${b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}: open reports`} className={`${subtleButton} relative mt-3 self-start bg-signal-base sm:self-end lg:absolute lg:right-6 lg:bottom-5`}>
+          <Mark name={b.isBalanced ? 'check' : 'warning'} className={`size-4 ${b.isBalanced ? 'text-signal-cyan' : 'text-signal-amber'}`} />
+          {b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'} <Mark name="diagonal" className="size-4" />
+        </button>
       </section>
 
       <section aria-label="Key ledger figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -126,14 +132,13 @@ export function CommandCentre({ state, balances: b, openEntry, openReports, open
           <div><h2 id="queue-title" className="text-xl font-semibold text-signal-ink">Needs attention</h2><p className="mt-1 text-sm text-signal-muted">Items to review in the local ledger</p></div>
           <div className="mt-4 divide-y divide-signal-line">
             {queue.map(item => (
-              <button key={item.label} type="button" onClick={openRules} className="flex min-h-[54px] w-full items-center gap-2.5 rounded-md py-2 text-left text-sm text-signal-ink hover:bg-signal-raised">
+              <button key={item.label} type="button" onClick={item.action} className="flex min-h-[54px] w-full items-center gap-2.5 rounded-md py-2 text-left text-sm text-signal-ink hover:bg-signal-raised">
                 <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-signal-raised ${item.colour}`}><Mark name={item.icon} className="size-[17px]" /></span>
                 <span className="min-w-0 flex-1">{item.label}</span>
                 <span className="font-mono text-signal-muted">{item.count}</span><Mark name="chevron" className="size-4 shrink-0 text-signal-muted" />
               </button>
             ))}
           </div>
-          <p className="mt-3 border-t border-signal-line pt-3 text-sm text-signal-muted"><Mark name="rules" className={`mr-1.5 inline size-4 ${b.isBalanced ? 'text-signal-cyan' : 'text-signal-amber'}`} />{b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}</p>
         </section>
       </div>
 

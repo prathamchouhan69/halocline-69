@@ -19,10 +19,21 @@
 
 Signal uses layered midnight surfaces, lavender actions, cyan for a balanced ledger, and amber for attention. The new shell uses no green. Established ledger work areas retain their light panel treatments. The geometric SVG marks share a 24-unit grid, rounded joins and a 1.55-unit stroke. Marks inside controls are hidden from assistive technology; the control carries the accessible name. Selection uses a border, a background and an accessible state. No state depends on animated motion.
 
-The hero uses sunflower-inspired golden-angle spacing and nested orbital lines to mark the overview, not to represent a financial series. The liquidity panel groups existing balances as three reservoirs; every bar has a readable label and exact value, and selection exposes the account detail in text. Interlocking geometry marks the real Google Sheets linkage; it does not claim a live connection. The wider reference catalogue is a source of patterns, not a requirement to add unrelated workflows or decorative indicators.
+The hero uses sunflower-inspired golden-angle spacing and orbital symmetry to represent ledger integrity: opposing markers align when debits and credits balance and break symmetry when they do not. The adjacent text action gives the same state without the graphic and opens Reports. The liquidity panel groups existing balances as three reservoirs; every bar has a readable label and exact value, and selection exposes the account detail in text. Interlocking geometry marks the real Google Sheets linkage; it does not claim a live connection.
 
 ## Regression coverage
 
 - `src/components/CommandCentre.test.tsx`: source amount fidelity, starter-data attribution, voucher history and the empty-state message.
 - `src/ledger/engine.test.ts`: existing ledger and shorthand-parser regression suite.
 - On a managed preview, exercise the dashboard, search with keyboard, workspace navigation and account selection at narrow and desktop sizes. Confirm with a real iPhone and screen reader before making any device or WCAG-conformance claim.
+
+## Follow-up cycle
+
+| Finding | Root cause and change | Coverage |
+| --- | --- | --- |
+| Future memos shortcut led to the wrong work area | All review rows used the same navigation handler. The memo row now opens the existing Memos view under Parties & ledger. | Rendering the Memos view with the existing starter memo records. |
+| Reset confirmation did not manage keyboard focus | A styled element declared itself modal but did not contain or restore focus. The native dialogue focuses Cancel first and supports Escape. The reset action itself is unchanged. | Type check; browser keyboard validation pending. |
+| Initial chunk included all work areas and Sheets tooling | Static imports made the start page download features it did not render. Work areas now load on demand with loading feedback. | Production build output. |
+| Vite warned about its future configuration loader | The Vite config relied on CommonJS path globals. The paths now use the ESM config directory without changing their targets. | Production build output. |
+
+Managed browser testing remains blocked by preview preflight. A separate defensive review should confirm the access policy and rate limits for the Gemini parser before public deployment; this UI pass does not change the server. No live data was written.

@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createInitialLedgerState } from './ledger/seed';
 import { computeBalances } from './ledger/engine';
 import { LedgerState, VoucherDraft } from './ledger/types';
-import { EntryView } from './components/EntryView';
-import { DashboardView } from './components/DashboardView';
-import { PartiesView } from './components/PartiesView';
-import { OperationsView } from './components/OperationsView';
-import { ScriptVaultView } from './components/ScriptVaultView';
-import { SheetsSyncModal } from './components/SheetsSyncModal';
-import { LinkedSheetMeta } from './services/sheetsSync';
+import type { LinkedSheetMeta } from './services/sheetsSync';
 import { CommandCentre, subtleButton } from './components/CommandCentre';
 import { Mark, type MarkName } from './components/Mark';
 
 type TabKey = 'overview' | 'entry' | 'dashboard' | 'parties' | 'operations' | 'vault';
+
+const EntryView = lazy(() => import('./components/EntryView').then(m => ({ default: m.EntryView })));
+const DashboardView = lazy(() => import('./components/DashboardView').then(m => ({ default: m.DashboardView })));
+const PartiesView = lazy(() => import('./components/PartiesView').then(m => ({ default: m.PartiesView })));
+const OperationsView = lazy(() => import('./components/OperationsView').then(m => ({ default: m.OperationsView })));
+const ScriptVaultView = lazy(() => import('./components/ScriptVaultView').then(m => ({ default: m.ScriptVaultView })));
+const SheetsSyncModal = lazy(() => import('./components/SheetsSyncModal').then(m => ({ default: m.SheetsSyncModal })));
 
 const STORAGE_KEY = 'khataledger_state_v1';
 const SHEET_META_KEY = 'khataledger_sheet_meta_v1';
@@ -60,7 +61,9 @@ export default function App() {
   const [state, setState] = useState<LedgerState>(() => loadInitialState());
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showMemos, setShowMemos] = useState(false);
   const [query, setQuery] = useState('');
+  const menuButton = useRef<HTMLButtonElement>(null);
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -68,8 +71,10 @@ export default function App() {
   const [geminiAvailable, setGeminiAvailable] = useState(false);
   const [preselectVoucherId, setPreselectVoucherId] = useState<string | null>(null);
   const [preloadedDraft, setPreloadedDraft] = useState<VoucherDraft | null>(null);
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const resetDialog = useRef<HTMLDialogElement>(null);
+  const resetCancel = useRef<HTMLButtonElement>(null);
   const [sheetsOpen, setSheetsOpen] = useState(false);
+  const [sheetsVisited, setSheetsVisited] = useState(false);
   const [linkedSheet, setLinkedSheet] = useState<LinkedSheetMeta | null>(() => loadLinkedSheetMeta());
 
   useEffect(() => {
@@ -122,11 +127,30 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const navigate = (tab: TabKey) => {
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('[aria-modal="true"], dialog[open]')) {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [menuOpen]);
+
+  const navigate = (tab: TabKey, memos = false) => {
     setMenuOpen(false);
+    setShowMemos(memos);
     setActiveTab(tab);
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
+  };
+
+  const openSheets = () => {
+    setMenuOpen(false);
+    setSheetsVisited(true);
+    setSheetsOpen(true);
   };
 
   const handleJumpToCorrection = (voucherId: string) => {
@@ -142,8 +166,7 @@ export default function App() {
   const handleConfirmReset = () => {
     const fresh = createInitialLedgerState();
     setState(fresh);
-    setConfirmResetOpen(false);
-    setActiveTab('dashboard');
+    resetDialog.current?.close();
   };
 
   return (
@@ -164,7 +187,7 @@ export default function App() {
                     <Mark name={item.icon} className="size-[17px] shrink-0" />{item.label}
                   </button>
                 ))}
-                {group === 'Tools' && <button type="button" onClick={() => { setMenuOpen(false); setSheetsOpen(true); }} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-signal-muted hover:bg-signal-raised hover:text-signal-ink"><Mark name="sync" className="size-[17px] shrink-0" /> Google Sheets</button>}
+                {group === 'Tools' && <button type="button" onClick={openSheets} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-signal-muted hover:bg-signal-raised hover:text-signal-ink"><Mark name="sync" className="size-[17px] shrink-0" /> Google Sheets</button>}
               </div>
             </div>
           ))}
@@ -178,19 +201,20 @@ export default function App() {
 
       <header className="sticky top-0 z-40 flex min-h-[64px] flex-wrap items-center justify-between gap-x-2 border-b border-signal-line bg-signal-base px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-2">
-          <button type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-controls="workspace-nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className="grid size-11 shrink-0 place-items-center rounded-lg border border-signal-line text-signal-muted md:hidden"><Mark name={menuOpen ? 'close' : 'menu'} /></button>
+          <button ref={menuButton} type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-controls="workspace-nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className="grid size-11 shrink-0 place-items-center rounded-lg border border-signal-line text-signal-muted md:hidden"><Mark name={menuOpen ? 'close' : 'menu'} /></button>
           <button type="button" onClick={() => navigate('overview')} className="min-h-11 font-display text-lg md:hidden">ṚTA <span className="font-body text-sm text-signal-muted">by KARM</span></button>
           <span className="hidden text-sm text-signal-muted md:inline">Workspace</span><Mark name="chevron" className="hidden size-3.5 text-signal-muted md:inline" /><span className="hidden text-sm font-semibold md:inline">{activeLabel}</span>
         </div>
         <div className="flex items-center gap-2">
           <button ref={searchButton} type="button" onClick={openSearch} aria-label="Find a page" aria-keyshortcuts="Control+K Meta+K" className={`${subtleButton} min-w-11 max-sm:px-2.5`}><Mark name="search" className="size-[17px] text-signal-muted" /><span className="hidden sm:inline">Find a page</span><kbd className="ml-2 hidden rounded border border-signal-line px-1.5 font-mono text-xs text-signal-muted lg:inline">⌘ K</kbd></button>
-          <button type="button" onClick={() => setSheetsOpen(true)} aria-label={linkedSheet ? 'Google Sheets: linked sheet details' : 'Google Sheets: local ledger'} className={`${subtleButton} min-w-11 max-sm:px-2.5`}><Mark name="sync" className="size-[17px] text-signal-cyan" /><span className="hidden sm:inline">{linkedSheet ? 'Sheet linked' : 'Local ledger'}</span></button>
+          <button type="button" onClick={openSheets} aria-label={linkedSheet ? 'Google Sheets: linked sheet details' : 'Google Sheets: local ledger'} className={`${subtleButton} min-w-11 max-sm:px-2.5`}><Mark name="sync" className="size-[17px] text-signal-cyan" /><span className="hidden sm:inline">{linkedSheet ? 'Sheet linked' : 'Local ledger'}</span></button>
         </div>
       </header>
 
       <main id="workspace-content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-[1510px] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8">
-        {activeTab === 'overview' && <CommandCentre state={state} balances={balances} openEntry={() => navigate('entry')} openParties={() => navigate('parties')} openRules={() => navigate('operations')} openReports={() => navigate('dashboard')} />}
+        {activeTab === 'overview' && <CommandCentre state={state} balances={balances} openEntry={() => navigate('entry')} openParties={() => navigate('parties')} openMemos={() => navigate('parties', true)} openRules={() => navigate('operations')} openReports={() => navigate('dashboard')} />}
         {activeTab !== 'overview' && <div className="min-w-0 rounded-xl bg-slate-50 p-3 text-slate-900 sm:p-5">
+        <Suspense fallback={<p role="status" className="p-3 text-sm text-slate-700">Loading {activeLabel?.toLowerCase()}…</p>}>
         {activeTab === 'entry' && (
           <EntryView
             state={state}
@@ -206,14 +230,16 @@ export default function App() {
           <p className="mb-4 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">The historical net trend and opening bridge include illustrative baseline values. Current balances are from the local ledger.</p>
           <DashboardView
             state={state}
-            onResetLedger={() => setConfirmResetOpen(true)}
-            onOpenSheetsSync={() => setSheetsOpen(true)}
+            onResetLedger={() => { resetDialog.current?.showModal(); resetCancel.current?.focus(); }}
+            onOpenSheetsSync={openSheets}
             linkedSheetTitle={linkedSheet?.title || null}
           />
           </>
         )}
         {activeTab === 'parties' && (
           <PartiesView
+            key={showMemos ? 'memos' : 'parties'}
+            initialSection={showMemos ? 'memos' : 'parties'}
             state={state}
             onStateChange={setState}
             onPromoteDraft={handlePromoteDraft}
@@ -228,6 +254,7 @@ export default function App() {
           />
         )}
         {activeTab === 'vault' && <ScriptVaultView />}
+        </Suspense>
         </div>}
       </main>
 
@@ -240,25 +267,22 @@ export default function App() {
         </form>
       </dialog>
 
-      {/* Google Sheets Two-Way Sync Modal */}
-      <SheetsSyncModal
+      {sheetsVisited && <Suspense fallback={<p role="status" className="fixed bottom-4 right-4 z-50 rounded-lg border border-signal-line bg-signal-panel p-3 text-sm">Loading Google Sheets…</p>}>
+        <SheetsSyncModal
         open={sheetsOpen}
         onClose={() => setSheetsOpen(false)}
         state={state}
         onReplaceState={setState}
         linkedSheet={linkedSheet}
         onLinkedSheetChange={setLinkedSheet}
-      />
+        />
+      </Suspense>}
 
-      {/* Inline Reset Confirmation Modal */}
-      {confirmResetOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          ref={resetDialog}
           aria-labelledby="reset-dialog-title"
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/55"
         >
-          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-5 shadow-xl">
             <h2 id="reset-dialog-title" className="text-base font-semibold text-slate-900">
               Reset Ledger to Opening Balance?
             </h2>
@@ -267,23 +291,22 @@ export default function App() {
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
+                ref={resetCancel}
                 type="button"
-                onClick={() => setConfirmResetOpen(false)}
-                className="min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                onClick={() => resetDialog.current?.close()}
+                className="min-h-11 px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmReset}
-                className="min-h-[40px] px-4 py-2 rounded-lg bg-red-700 text-white text-sm font-semibold hover:bg-red-800 cursor-pointer"
+                className="min-h-11 px-4 py-2 rounded-lg bg-red-700 text-white text-sm font-semibold hover:bg-red-800 cursor-pointer"
               >
                 Reset Ledger
               </button>
             </div>
-          </div>
-        </div>
-      )}
+        </dialog>
     </div>
   );
 }

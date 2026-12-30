@@ -16,12 +16,13 @@ interface PartiesViewProps {
   state: LedgerState;
   onStateChange: (next: LedgerState) => void;
   onPromoteDraft: (draft: VoucherDraft) => void;
+  initialSection?: 'parties' | 'memos';
 }
 
 type SubTab = 'parties' | 'journal' | 'vouchers' | 'memos' | 'audit';
 
-export function PartiesView({ state, onStateChange, onPromoteDraft }: PartiesViewProps) {
-  const [subTab, setSubTab] = useState<SubTab>('parties');
+export function PartiesView({ state, onStateChange, onPromoteDraft, initialSection = 'parties' }: PartiesViewProps) {
+  const [subTab, setSubTab] = useState<SubTab>(initialSection);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'Active' | 'Settled'>('all');
   const [selectedPartyCode, setSelectedPartyCode] = useState<string | null>(null);

@@ -5,11 +5,12 @@ import { computeBalances, formatINR } from '../ledger/engine';
 import { createInitialLedgerState } from '../ledger/seed';
 import type { LedgerState } from '../ledger/types';
 import { CommandCentre } from './CommandCentre';
+import { PartiesView } from './PartiesView';
 
 const noop = () => undefined;
 
 function renderLedger(state: LedgerState) {
-  return renderToStaticMarkup(<CommandCentre state={state} balances={computeBalances(state)} openEntry={noop} openReports={noop} openParties={noop} openRules={noop} />);
+  return renderToStaticMarkup(<CommandCentre state={state} balances={computeBalances(state)} openEntry={noop} openReports={noop} openParties={noop} openMemos={noop} openRules={noop} />);
 }
 
 test('overview shows the existing ledger balances and identifies starter data', () => {
@@ -37,4 +38,18 @@ test('overview reflects voucher history without treating the opening record as a
 test('overview offers an honest empty activity state', () => {
   const state = createInitialLedgerState();
   assert.match(renderLedger({ ...state, vouchers: [] }), /No vouchers yet. Post an entry to see it here./);
+});
+
+test('ledger signal has a text action and distinguishes an out-of-balance ledger', () => {
+  const state = createInitialLedgerState();
+  const journal = state.journal.map((line, index) => index === 0 ? { ...line, debit: line.debit + 1 } : line);
+  assert.match(renderLedger(state), /aria-label="Debits and credits are balanced: open reports"/);
+  assert.match(renderLedger({ ...state, journal }), /aria-label="Ledger is out of balance: open reports"/);
+});
+
+test('parties page can open directly on the existing future memos', () => {
+  const state = createInitialLedgerState();
+  const page = renderToStaticMarkup(<PartiesView state={state} initialSection="memos" onStateChange={noop} onPromoteDraft={noop} />);
+  assert.ok(state.futureMemos.length > 0);
+  assert.ok(page.includes(state.futureMemos[0].memoId));
 });
