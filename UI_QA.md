@@ -35,5 +35,6 @@ The hero uses sunflower-inspired golden-angle spacing and orbital symmetry to re
 | Reset confirmation did not manage keyboard focus | A styled element declared itself modal but did not contain or restore focus. The native dialogue focuses Cancel first and supports Escape. The reset action itself is unchanged. | Type check; browser keyboard validation pending. |
 | Initial chunk included all work areas and Sheets tooling | Static imports made the start page download features it did not render. Work areas now load on demand with loading feedback. | Production build output. |
 | Vite warned about its future configuration loader | The Vite config relied on CommonJS path globals. The paths now use the ESM config directory without changing their targets. | Production build output. |
+| The split overview still triggered a bundle warning | The sandbox supplied `NODE_ENV=development`, so React's development runtime was included even for `vite build`. The production build command now explicitly sets production mode; the development command is unchanged. | Production build output. |
 
 Managed browser testing remains blocked by preview preflight. A separate defensive review should confirm the access policy and rate limits for the Gemini parser before public deployment; this UI pass does not change the server. No live data was written.
