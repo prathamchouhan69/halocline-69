@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  Download,
   ExternalLink,
   FilePlus2,
   Link2,
@@ -25,6 +26,12 @@ import {
   SheetsApiError,
   SYNC_TABS,
 } from '../services/sheetsSync';
+import {
+  createBackupSnapshot,
+  getSyncFreshness,
+  parseAndValidateBackup,
+  type BackupValidationResult,
+} from '../ledger/extras';
 import { LedgerState } from '../ledger/types';
 
 interface SheetsSyncModalProps {
@@ -52,6 +59,8 @@ export function SheetsSyncModal({
   const [sheetInput, setSheetInput] = useState(linkedSheet?.spreadsheetId || '');
   const [newSheetTitle, setNewSheetTitle] = useState('RTA by KARM (Master)');
   const [confirmAction, setConfirmAction] = useState<'push' | 'pull' | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<BackupValidationResult | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const confirmActionRef = useRef<'push' | 'pull' | null>(null);
@@ -215,6 +224,49 @@ export function SheetsSyncModal({
     }
   };
 
+  const handleDownloadBackup = () => {
+    const snapshot = createBackupSnapshot(state, linkedSheet);
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `RTA_by_KARM_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setNotice({ kind: 'ok', text: `Downloaded full JSON backup (${state.vouchers.length} vouchers, ${state.journal.length} journal lines).` });
+  };
+
+  const handleBackupFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setNotice(null);
+    setPendingRestore(null);
+    try {
+      const text = await file.text();
+      const validated = parseAndValidateBackup(text);
+      if (!validated.ok) {
+        setNotice({ kind: 'err', text: validated.error || 'Backup validation failed.' });
+        return;
+      }
+      setPendingRestore(validated);
+    } catch {
+      setNotice({ kind: 'err', text: 'Could not read the selected backup file.' });
+    }
+  };
+
+  const executeConfirmedRestore = () => {
+    if (!pendingRestore?.ok || !pendingRestore.state) return;
+    onReplaceState(pendingRestore.state);
+    if (pendingRestore.linkedSheet) {
+      onLinkedSheetChange(pendingRestore.linkedSheet);
+    }
+    setNotice({ kind: 'ok', text: `Restored backup: ${pendingRestore.summary}` });
+    setPendingRestore(null);
+  };
+
+  const freshness = linkedSheet ? getSyncFreshness(linkedSheet.lastSyncedAt) : null;
+
   return (
     <div
       role="dialog"
@@ -232,10 +284,10 @@ export function SheetsSyncModal({
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
             <h2 id="sheets-modal-title" className="text-lg font-semibold text-slate-900">
-              Google Sheets Two-Way Sync
+              Sync &amp; Local Backup
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Connect a real Google Sheet to push or pull your immutable Journal, Vouchers, and Party Master.
+              Connect a real Google Sheet for two-way sync, or export/restore a validated JSON backup.
             </p>
           </div>
           <button
@@ -248,6 +300,12 @@ export function SheetsSyncModal({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {freshness && (freshness.status === 'stale' || freshness.status === 'overdue' || freshness.status === 'never') && (
+          <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
+            Sync reminder: {freshness.label} for &ldquo;{linkedSheet?.title}&rdquo;. Sign in below to Push or Pull.
+          </div>
+        )}
 
         {isChecking ? (
           <p className="text-sm text-slate-500">Checking Google connection...</p>
@@ -413,6 +471,65 @@ export function SheetsSyncModal({
             </div>
           </div>
         )}
+
+        <div className="pt-3 border-t border-slate-100 space-y-3">
+          <div>
+            <h3 className="text-xs font-semibold text-slate-700">Local JSON Backup &amp; Restore</h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Works offline without Google sign-in. Restore verifies DR = CR before replacing local data.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleDownloadBackup}
+              className="min-h-[42px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Download Backup (.json)
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="min-h-[42px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <ArrowUpFromLine className="w-4 h-4" />
+              Restore Backup (.json)
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => void handleBackupFileSelected(e)}
+            />
+          </div>
+
+          {pendingRestore?.ok && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-2.5">
+              <div className="text-xs font-semibold text-amber-950">
+                Ready to restore validated backup?
+              </div>
+              <p className="text-xs text-amber-900">{pendingRestore.summary}</p>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingRestore(null)}
+                  className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={executeConfirmedRestore}
+                  className="px-4 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                >
+                  Confirm Restore
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {notice && (
           <div

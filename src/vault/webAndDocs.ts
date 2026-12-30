@@ -15,7 +15,7 @@ export const WEB_AND_DOCS: VaultFile[] = [
 </head>
 <body>
   <header class="topbar">
-    <h1>KhataLedger</h1>
+    <h1>ṚTA by KARM</h1>
     <span id="hdrNet" class="mono">₹—</span>
   </header>
 
@@ -258,9 +258,9 @@ export const WEB_AND_DOCS: VaultFile[] = [
     filename: 'DEPLOYMENT_CHECKLIST.md',
     category: 'Docs',
     summary: 'Step-by-step setup: Sheet creation, Script Properties, setupLedger(), tests, and private Web App deployment.',
-    code: `# KhataLedger — Google Apps Script Deployment Checklist
+    code: `# ṚTA by KARM — Google Apps Script Deployment Checklist
 
-1. Create a new Google Sheet named "KhataLedger (Master)".
+1. Create a new Google Sheet named "ṚTA by KARM (Master)".
 2. Open **Extensions → Apps Script**.
 3. Create all 17 ".gs" files from the Code Vault and paste their contents verbatim:
    - Code.gs, GeminiService.gs, Parser.gs, Validator.gs, VoucherEngine.gs
@@ -300,7 +300,7 @@ export const WEB_AND_DOCS: VaultFile[] = [
     filename: 'TROUBLESHOOTING.md',
     category: 'Docs',
     summary: 'Diagnostic notes for Gemini JSON errors, auth blocks, locks, duplicate posts, and reconciliation mismatches.',
-    code: `# KhataLedger — Troubleshooting Notes
+    code: `# ṚTA by KARM — Troubleshooting Notes
 
 ## 1. Gemini JSON / Parsing Errors
 - Symptom: \`INVALID_JSON\` or \`GEMINI_ERROR\` returned in preview.

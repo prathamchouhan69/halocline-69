@@ -6,8 +6,11 @@ import {
   reconcileAccount,
   resolveUnreconciledDiff,
   reverseVoucher,
+  updateCategories,
+  updateControls,
 } from '../ledger/engine';
 import { LedgerState, LiquidAccountCode } from '../ledger/types';
+import { Plus, SlidersHorizontal, X } from './Mark';
 
 interface OperationsViewProps {
   state: LedgerState;
@@ -35,12 +38,75 @@ export function OperationsView({
   const [diffReasons, setDiffReasons] = useState<Record<string, string>>({});
   const [diffLinks, setDiffLinks] = useState<Record<string, string>>({});
 
+  // Controls & Expense Categories state
+  const [cashLimitInput, setCashLimitInput] = useState(String(state.controls.cashLimit));
+  const [axisLimitInput, setAxisLimitInput] = useState(String(state.controls.axisLimit));
+  const [ucoLimitInput, setUcoLimitInput] = useState(String(state.controls.ucoLimit));
+  const [dailyCloseReq, setDailyCloseReq] = useState(state.controls.dailyCloseRequired);
+  const [controlsMsg, setControlsMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [newCategory, setNewCategory] = useState('');
+  const [categoryMsg, setCategoryMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    setCashLimitInput(String(state.controls.cashLimit));
+    setAxisLimitInput(String(state.controls.axisLimit));
+    setUcoLimitInput(String(state.controls.ucoLimit));
+    setDailyCloseReq(state.controls.dailyCloseRequired);
+  }, [state.controls.cashLimit, state.controls.axisLimit, state.controls.ucoLimit, state.controls.dailyCloseRequired]);
+
   useEffect(() => {
     if (preselectVoucherId) {
       setRevVoucherId(preselectVoucherId);
       onClearPreselect?.();
     }
   }, [preselectVoucherId, onClearPreselect]);
+
+  const handleSaveControls = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = updateControls(
+      {
+        cashLimit: Number(cashLimitInput),
+        axisLimit: Number(axisLimitInput),
+        ucoLimit: Number(ucoLimitInput),
+        dailyCloseRequired: dailyCloseReq,
+      },
+      state,
+    );
+    if (!res.ok) {
+      setControlsMsg({ ok: false, text: res.error || 'Could not update controls.' });
+      return;
+    }
+    onStateChange(res.state);
+    setControlsMsg({ ok: true, text: 'Account limits and daily close rule saved.' });
+  };
+
+  const handleAddCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newCategory.trim();
+    if (!trimmed) return;
+    if (state.categories.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+      setCategoryMsg({ ok: false, text: `"${trimmed}" already exists.` });
+      return;
+    }
+    const res = updateCategories([...state.categories, trimmed], state);
+    if (!res.ok) {
+      setCategoryMsg({ ok: false, text: res.error || 'Could not add category.' });
+      return;
+    }
+    onStateChange(res.state);
+    setNewCategory('');
+    setCategoryMsg({ ok: true, text: `Added "${trimmed}".` });
+  };
+
+  const handleRemoveCategory = (cat: string) => {
+    const res = updateCategories(state.categories.filter((c) => c !== cat), state);
+    if (!res.ok) {
+      setCategoryMsg({ ok: false, text: res.error || 'Keep at least one category.' });
+      return;
+    }
+    onStateChange(res.state);
+    setCategoryMsg({ ok: true, text: `Removed "${cat}".` });
+  };
 
   const reversibleVouchers = state.vouchers.filter(
     (v) => v.mode !== 'OPENING' && !v.reversedFlag && v.mode !== 'C',
@@ -326,6 +392,126 @@ export function OperationsView({
           )}
         </section>
       </div>
+
+      {/* Ledger Controls & Categories */}
+      <section className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <SlidersHorizontal className="w-4 h-4 text-[#0f5132]" />
+            <h3 className="text-base font-semibold text-slate-900">Account Limits & Rules</h3>
+          </div>
+          <p className="text-xs text-slate-500 mb-4">
+            Set allowed negative balance limits (₹0 or negative). Postings beyond these limits are blocked automatically.
+          </p>
+          <form onSubmit={handleSaveControls} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label htmlFor="ctrl-cash" className="block text-xs font-medium text-slate-600 mb-1">Cash Limit (₹)</label>
+                <input
+                  id="ctrl-cash"
+                  type="number"
+                  step="1"
+                  max="0"
+                  value={cashLimitInput}
+                  onChange={(e) => setCashLimitInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                />
+              </div>
+              <div>
+                <label htmlFor="ctrl-axis" className="block text-xs font-medium text-slate-600 mb-1">Axis Limit (₹)</label>
+                <input
+                  id="ctrl-axis"
+                  type="number"
+                  step="1"
+                  max="0"
+                  value={axisLimitInput}
+                  onChange={(e) => setAxisLimitInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                />
+              </div>
+              <div>
+                <label htmlFor="ctrl-uco" className="block text-xs font-medium text-slate-600 mb-1">UCO Limit (₹)</label>
+                <input
+                  id="ctrl-uco"
+                  type="number"
+                  step="1"
+                  max="0"
+                  value={ucoLimitInput}
+                  onChange={(e) => setUcoLimitInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={dailyCloseReq}
+                onChange={(e) => setDailyCloseReq(e.target.checked)}
+                className="accent-[#0f5132] size-4"
+              />
+              <span>Require daily close check for Cash, Axis, and UCO</span>
+            </label>
+            <button
+              type="submit"
+              className="min-h-[42px] px-5 py-2 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+            >
+              Save Limits & Rule
+            </button>
+            {controlsMsg && (
+              <p className={`text-xs font-medium rounded-lg border p-2.5 ${controlsMsg.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                {controlsMsg.text}
+              </p>
+            )}
+          </form>
+        </div>
+
+        <div>
+          <h3 className="text-base font-semibold text-slate-900 mb-1">Expense Categories</h3>
+          <p className="text-xs text-slate-500 mb-4">
+            Categories used in Transaction entry dropdowns and Gemini parsing.
+          </p>
+          <div className="flex flex-wrap gap-2 mb-3">
+            {state.categories.map((cat) => (
+              <span
+                key={cat}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"
+              >
+                {cat}
+                <button
+                  type="button"
+                  onClick={() => handleRemoveCategory(cat)}
+                  aria-label={`Remove category ${cat}`}
+                  className="text-slate-400 hover:text-red-700 p-0.5 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+          <form onSubmit={handleAddCategory} className="flex gap-2">
+            <label htmlFor="new-cat-input" className="sr-only">New expense category</label>
+            <input
+              id="new-cat-input"
+              value={newCategory}
+              onChange={(e) => setNewCategory(e.target.value)}
+              placeholder="e.g. Medical, Travel, Rent"
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add
+            </button>
+          </form>
+          {categoryMsg && (
+            <p className={`mt-2.5 text-xs font-medium rounded-lg border p-2.5 ${categoryMsg.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+              {categoryMsg.text}
+            </p>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

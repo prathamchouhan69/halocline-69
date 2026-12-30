@@ -1,16 +1,20 @@
 import { useState } from 'react';
-import { ArrowUpRight, Plus, Search } from './Mark';
+import { ArrowUpRight, Check, Copy, Download, Pencil, Plus, Printer, Search } from './Mark';
 import {
   addParty,
   computeBalances,
   DateRange,
+  exportSheetCsv,
   filterByDateRange,
   formatINR,
   round2,
   summarizeJournalRange,
+  updateParty,
 } from '../ledger/engine';
-import { FutureMemoRecord, LedgerState, PartyRecord, VoucherDraft } from '../ledger/types';
+import { buildAccountPassbook, buildPartyStatement, formatPartyWhatsAppText } from '../ledger/extras';
+import { FutureMemoRecord, LedgerState, LiquidAccountCode, PartyRecord, VoucherDraft } from '../ledger/types';
 import { DateRangeFilter } from './DateRangeFilter';
+import { StatementModal } from './StatementModal';
 
 interface PartiesViewProps {
   state: LedgerState;
@@ -19,7 +23,17 @@ interface PartiesViewProps {
   initialSection?: 'parties' | 'memos';
 }
 
-type SubTab = 'parties' | 'journal' | 'vouchers' | 'memos' | 'audit';
+type SubTab = 'parties' | 'passbooks' | 'journal' | 'vouchers' | 'memos' | 'audit';
+
+function downloadCsv(filename: string, csv: string) {
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function PartiesView({ state, onStateChange, onPromoteDraft, initialSection = 'parties' }: PartiesViewProps) {
   const [subTab, setSubTab] = useState<SubTab>(initialSection);
@@ -32,7 +46,22 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
   const [newPhone, setNewPhone] = useState('');
   const [newType, setNewType] = useState<'Debtor' | 'Creditor' | 'Both'>('Debtor');
   const [newAliases, setNewAliases] = useState('');
+  const [newRate, setNewRate] = useState('');
+  const [newDueDay, setNewDueDay] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Edit existing party profile state
+  const [editingPartyCode, setEditingPartyCode] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editMnemonic, setEditMnemonic] = useState('');
+  const [editType, setEditType] = useState<'Debtor' | 'Creditor' | 'Both'>('Debtor');
+  const [editPhone, setEditPhone] = useState('');
+  const [editAliases, setEditAliases] = useState('');
+  const [editRate, setEditRate] = useState('');
+  const [editDueDay, setEditDueDay] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSavedMsg, setEditSavedMsg] = useState<string | null>(null);
 
   // Inline TBD interest resolution state
   const [showTbdForm, setShowTbdForm] = useState(false);
@@ -41,8 +70,14 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
   const [tbdNote, setTbdNote] = useState('');
   const [tbdError, setTbdError] = useState<string | null>(null);
   const [ledgerDateRange, setLedgerDateRange] = useState<DateRange>({ from: '', to: '' });
+  const [passbookAccount, setPassbookAccount] = useState<LiquidAccountCode>('CASH');
+  const [passbookRange, setPassbookRange] = useState<DateRange>({ from: '', to: '' });
+  const [statementOpenFor, setStatementOpenFor] = useState<string | null>(null);
+  const [waCopiedFor, setWaCopiedFor] = useState<string | null>(null);
 
   const b = computeBalances(state);
+  const passbook = buildAccountPassbook(state, passbookAccount, passbookRange);
+  const activeStatement = statementOpenFor ? buildPartyStatement(state, statementOpenFor, ledgerDateRange) : null;
   const filteredVouchers = filterByDateRange([...state.vouchers].reverse(), ledgerDateRange);
   const filteredJournal = filterByDateRange([...state.journal].reverse(), ledgerDateRange);
   const journalPeriod = summarizeJournalRange(filteredJournal);
@@ -74,6 +109,8 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
         phone: newPhone,
         aliases: newAliases,
         type: newType,
+        interestRateMonthly: newRate.trim() !== '' ? Number(newRate) : null,
+        dueDay: newDueDay.trim() !== '' ? Number(newDueDay) : null,
       },
       state,
     );
@@ -86,8 +123,52 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
     setNewMnemonic('');
     setNewPhone('');
     setNewAliases('');
+    setNewRate('');
+    setNewDueDay('');
     setFormError(null);
     setShowAdd(false);
+  };
+
+  const startEditParty = (party: PartyRecord) => {
+    setEditingPartyCode(party.partyCode);
+    setEditName(party.canonicalName);
+    setEditMnemonic(party.mnemonic);
+    setEditType(party.type);
+    setEditPhone(party.phone || '');
+    setEditAliases(party.aliases.filter((a) => a.toLowerCase() !== party.canonicalName.toLowerCase()).join(', '));
+    setEditRate(party.interestRateMonthly != null ? String(party.interestRateMonthly) : '');
+    setEditDueDay(party.dueDay != null ? String(party.dueDay) : '');
+    setEditNotes(party.notes || '');
+    setEditError(null);
+    setEditSavedMsg(null);
+    setShowTbdForm(false);
+  };
+
+  const handleSaveEditParty = (e: React.FormEvent, partyCode: string) => {
+    e.preventDefault();
+    const res = updateParty(
+      partyCode,
+      {
+        canonicalName: editName,
+        mnemonic: editMnemonic,
+        type: editType,
+        phone: editPhone,
+        aliases: editAliases,
+        notes: editNotes,
+        interestRateMonthly: editRate.trim() !== '' ? Number(editRate) : null,
+        dueDay: editDueDay.trim() !== '' ? Number(editDueDay) : null,
+      },
+      state,
+    );
+    if (!res.ok) {
+      setEditError(res.error || 'Could not update party.');
+      return;
+    }
+    onStateChange(res.state);
+    setEditingPartyCode(null);
+    setEditError(null);
+    setEditSavedMsg('Party profile saved.');
+    setTimeout(() => setEditSavedMsg((prev) => (prev === 'Party profile saved.' ? null : prev)), 2500);
   };
 
   const handlePromoteMemo = (memo: FutureMemoRecord) => {
@@ -195,6 +276,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
           {(
             [
               ['parties', 'Parties'],
+              ['passbooks', 'Passbooks'],
               ['vouchers', 'Vouchers'],
               ['journal', 'Journal'],
               ['memos', 'Memos'],
@@ -257,7 +339,17 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                 <label htmlFor="np-aliases" className="block text-xs font-medium text-slate-600 mb-1">Aliases (comma-separated)</label>
                 <input id="np-aliases" value={newAliases} onChange={(e) => setNewAliases(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="e.g. suri, verma ji" />
               </div>
-              <div className="flex items-end gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="np-rate" className="block text-xs font-medium text-slate-600 mb-1">Rate % / mo</label>
+                  <input id="np-rate" type="number" step="0.01" min="0" max="100" value={newRate} onChange={(e) => setNewRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" placeholder="e.g. 2" />
+                </div>
+                <div>
+                  <label htmlFor="np-due" className="block text-xs font-medium text-slate-600 mb-1">Due Day (1–31)</label>
+                  <input id="np-due" type="number" min="1" max="31" value={newDueDay} onChange={(e) => setNewDueDay(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" placeholder="e.g. 5" />
+                </div>
+              </div>
+              <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
                 <button type="submit" className="min-h-[40px] px-4 py-2 rounded-lg bg-[#0f5132] text-white text-sm font-semibold cursor-pointer">Save Party</button>
                 <button type="button" onClick={() => setShowAdd(false)} className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 cursor-pointer">Cancel</button>
               </div>
@@ -312,6 +404,8 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                         key={p.partyCode}
                         onClick={() => {
                           setSelectedPartyCode(p.partyCode);
+                          setEditingPartyCode(null);
+                          setEditSavedMsg(null);
                           setShowTbdForm(false);
                           setTbdError(null);
                         }}
@@ -323,6 +417,8 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                           <div className="font-medium text-slate-900">{p.canonicalName}</div>
                           <div className="text-xs font-mono text-slate-500">
                             {p.partyCode} · {p.mnemonic} · {p.type}
+                            {p.interestRateMonthly != null ? ` · ${p.interestRateMonthly}%/mo` : ''}
+                            {p.dueDay != null ? ` · Due ${p.dueDay}` : ''}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-900">
@@ -372,19 +468,103 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                       {selectedParty.alert ? ` · ${selectedParty.alert}` : ''}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedPartyCode(null);
-                      setShowTbdForm(false);
-                    }}
-                    className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
-                  >
-                    Close
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {editingPartyCode !== selectedParty.partyCode && (
+                      <button
+                        type="button"
+                        onClick={() => startEditParty(selectedParty)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        Edit
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPartyCode(null);
+                        setEditingPartyCode(null);
+                        setShowTbdForm(false);
+                      }}
+                      className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
                 </div>
-                {selectedParty.notes && (
-                  <p className="text-xs text-slate-600 mt-3">{selectedParty.notes}</p>
+
+                {editSavedMsg && (
+                  <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                    {editSavedMsg}
+                  </p>
+                )}
+
+                {editingPartyCode === selectedParty.partyCode ? (
+                  <form onSubmit={(e) => handleSaveEditParty(e, selectedParty.partyCode)} className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label htmlFor="ep-name" className="block text-xs font-medium text-slate-600 mb-1">Canonical Name</label>
+                        <input id="ep-name" required value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+                      </div>
+                      <div>
+                        <label htmlFor="ep-mnemonic" className="block text-xs font-medium text-slate-600 mb-1">Mnemonic</label>
+                        <input id="ep-mnemonic" required value={editMnemonic} onChange={(e) => setEditMnemonic(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono uppercase" />
+                      </div>
+                      <div>
+                        <label htmlFor="ep-type" className="block text-xs font-medium text-slate-600 mb-1">Type</label>
+                        <select id="ep-type" value={editType} onChange={(e) => setEditType(e.target.value as 'Debtor' | 'Creditor' | 'Both')} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                          <option value="Debtor">Debtor</option>
+                          <option value="Creditor">Creditor</option>
+                          <option value="Both">Both</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="ep-phone" className="block text-xs font-medium text-slate-600 mb-1">Phone</label>
+                        <input id="ep-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono" placeholder="Optional unique phone" />
+                      </div>
+                      <div>
+                        <label htmlFor="ep-rate" className="block text-xs font-medium text-slate-600 mb-1">Interest Rate (% / mo)</label>
+                        <input id="ep-rate" type="number" step="0.01" min="0" max="100" value={editRate} onChange={(e) => setEditRate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono" placeholder="e.g. 2" />
+                      </div>
+                      <div>
+                        <label htmlFor="ep-due" className="block text-xs font-medium text-slate-600 mb-1">Due Day (1–31)</label>
+                        <input id="ep-due" type="number" min="1" max="31" value={editDueDay} onChange={(e) => setEditDueDay(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono" placeholder="e.g. 5" />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="ep-aliases" className="block text-xs font-medium text-slate-600 mb-1">Aliases (comma-separated)</label>
+                      <input id="ep-aliases" value={editAliases} onChange={(e) => setEditAliases(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" placeholder="e.g. amit, chacha" />
+                    </div>
+                    <div>
+                      <label htmlFor="ep-notes" className="block text-xs font-medium text-slate-600 mb-1">Notes</label>
+                      <textarea id="ep-notes" rows={2} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+                    </div>
+                    {editError && <p className="text-xs font-medium text-red-700">{editError}</p>}
+                    <div className="flex items-center gap-2 pt-1">
+                      <button type="submit" className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer">
+                        Save Changes
+                      </button>
+                      <button type="button" onClick={() => { setEditingPartyCode(null); setEditError(null); }} className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 cursor-pointer">
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <div className="flex flex-wrap gap-2 text-xs font-mono text-slate-500">
+                      <span>Phone: {selectedParty.phone || '—'}</span>
+                      <span>· Rate: {selectedParty.interestRateMonthly != null ? `${selectedParty.interestRateMonthly}%/mo` : '—'}</span>
+                      <span>· Due: {selectedParty.dueDay != null ? `Day ${selectedParty.dueDay}` : '—'}</span>
+                    </div>
+                    {selectedParty.aliases.length > 0 && (
+                      <div className="text-xs text-slate-500">
+                        Aliases: <span className="font-mono">{selectedParty.aliases.join(', ')}</span>
+                      </div>
+                    )}
+                    {selectedParty.notes && (
+                      <p className="text-xs text-slate-600">{selectedParty.notes}</p>
+                    )}
+                  </div>
                 )}
 
                 {selectedParty.tbdInterest && (
@@ -480,6 +660,32 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                   </div>
                 )}
 
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const stmt = buildPartyStatement(state, selectedParty.partyCode, ledgerDateRange);
+                      if (!stmt) return;
+                      void navigator.clipboard.writeText(formatPartyWhatsAppText(stmt)).then(() => {
+                        setWaCopiedFor(selectedParty.partyCode);
+                        setTimeout(() => setWaCopiedFor((prev) => (prev === selectedParty.partyCode ? null : prev)), 1800);
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                  >
+                    {waCopiedFor === selectedParty.partyCode ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                    {waCopiedFor === selectedParty.partyCode ? 'Copied Summary' : 'Copy WhatsApp'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStatementOpenFor(selectedParty.partyCode)}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Print Statement
+                  </button>
+                </div>
+
                 <h4 className="text-xs font-semibold text-slate-700 mt-4 mb-2">Journal History ({partyLines.length} lines)</h4>
                 {partyLines.length === 0 ? (
                   <p className="text-xs text-slate-500 py-3">No posted Journal rows yet (settled at ₹0 with history retained).</p>
@@ -504,6 +710,128 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
           </div>
         </>
       )}
+
+      {subTab === 'passbooks' && (
+        <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Account Passbooks</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Running balance derived strictly from posted Journal rows for Cash, Axis, and UCO.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsv(
+                  `RTA_by_KARM_Passbook_${passbookAccount}.csv`,
+                  exportSheetCsv(
+                    passbook.entries.map((e) => ({
+                      Date: e.date,
+                      VoucherID: e.voucherId,
+                      Remark: e.remark,
+                      MoneyIn_DR: e.debit,
+                      MoneyOut_CR: e.credit,
+                      RunningBalance: e.runningBalance,
+                    })),
+                  ),
+                )
+              }
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {(
+              [
+                { code: 'CASH', label: 'Cash in Hand', bal: b.cash, limit: state.controls.cashLimit },
+                { code: 'AXIS', label: 'Axis Bank', bal: b.axis, limit: state.controls.axisLimit },
+                { code: 'UCO', label: 'UCO Bank', bal: b.uco, limit: state.controls.ucoLimit },
+              ] as const
+            ).map((acct) => {
+              const active = passbookAccount === acct.code;
+              return (
+                <button
+                  key={acct.code}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPassbookAccount(acct.code)}
+                  className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#0f5132] bg-emerald-50/50'
+                      : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="text-xs font-medium text-slate-500">{acct.label}</div>
+                  <div className={`text-lg font-mono font-semibold tabular-nums mt-1 ${acct.bal < 0 ? 'text-red-700' : 'text-slate-900'}`}>
+                    {formatINR(acct.bal)}
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">Limit {formatINR(acct.limit)}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1 pb-3 border-b border-slate-100">
+            <DateRangeFilter
+              range={passbookRange}
+              onChange={setPassbookRange}
+              anchorDate={state.controls.openingDate}
+              idPrefix="passbook"
+            />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-600">
+              <span>Open <strong className="text-slate-900">{formatINR(passbook.openingBalance)}</strong></span>
+              <span>In <strong className="text-emerald-700">{formatINR(passbook.totalIn)}</strong></span>
+              <span>Out <strong className="text-red-700">{formatINR(passbook.totalOut)}</strong></span>
+              <span>Close <strong className="text-slate-900">{formatINR(passbook.closingBalance)}</strong></span>
+            </div>
+          </div>
+
+          {passbook.entries.length === 0 ? (
+            <p className="text-sm text-slate-500 py-6 text-center">
+              No {passbookAccount} movements in this date range.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="py-2 pr-3 text-left font-medium">Date</th>
+                    <th className="py-2 px-3 text-left font-medium">Voucher</th>
+                    <th className="py-2 px-3 text-left font-medium">Particulars</th>
+                    <th className="py-2 px-3 text-right font-medium">In (DR)</th>
+                    <th className="py-2 px-3 text-right font-medium">Out (CR)</th>
+                    <th className="py-2 pl-3 text-right font-medium">Balance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {passbook.entries.map((entry) => (
+                    <tr key={entry.journalLineId}>
+                      <td className="py-2.5 pr-3 font-mono text-xs text-slate-500 whitespace-nowrap">{entry.date}</td>
+                      <td className="py-2.5 px-3 font-mono text-xs text-slate-700 whitespace-nowrap">{entry.voucherId}</td>
+                      <td className="py-2.5 px-3 text-xs text-slate-800">{entry.remark}</td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-emerald-700 whitespace-nowrap">
+                        {entry.debit > 0 ? formatINR(entry.debit) : '—'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-red-700 whitespace-nowrap">
+                        {entry.credit > 0 ? formatINR(entry.credit) : '—'}
+                      </td>
+                      <td className={`py-2.5 pl-3 text-right font-mono tabular-nums text-xs font-semibold whitespace-nowrap ${entry.runningBalance < 0 ? 'text-red-700' : 'text-slate-900'}`}>
+                        {formatINR(entry.runningBalance)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      <StatementModal statement={activeStatement} onClose={() => setStatementOpenFor(null)} />
 
       {subTab === 'vouchers' && (
         <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">

@@ -8,7 +8,7 @@ export const GS_MODULES_A: VaultFile[] = [
     category: 'Apps Script (.gs)',
     summary: 'Web App entry (doGet/doPost), Script Property config, Google auth allowlist, RPC handlers.',
     code: `/**
- * KhataLedger — Code.gs
+ * ṚTA by KARM — Code.gs
  * Entry point, configuration loader, auth guard, and client RPC surface.
  */
 
@@ -60,7 +60,7 @@ function doGet() {
   assertAuthorized_();
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('KhataLedger')
+    .setTitle('ṚTA by KARM')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
@@ -153,7 +153,7 @@ function apiCreateParty(payload) {
     category: 'Apps Script (.gs)',
     summary: 'Safe wrapper around global LockService (named LedgerLock to avoid shadowing built-in LockService).',
     code: `/**
- * KhataLedger — LockService.gs
+ * ṚTA by KARM — LockService.gs
  * Exports LedgerLock so global built-in LockService is never shadowed.
  */
 
@@ -179,7 +179,7 @@ const LedgerLock = {
     category: 'Apps Script (.gs)',
     summary: 'Append-only audit, prompt, change, and backup logging helpers.',
     code: `/**
- * KhataLedger — AuditService.gs
+ * ṚTA by KARM — AuditService.gs
  * Preserves full immutable audit trail (never logs API keys or secrets).
  */
 
@@ -242,7 +242,7 @@ const AuditService = {
     category: 'Apps Script (.gs)',
     summary: 'Controls reader/writer, Chart of Accounts, categories, future memos, and sequential counters.',
     code: `/**
- * KhataLedger — AccountEngine.gs
+ * ṚTA by KARM — AccountEngine.gs
  * Manages Accounts, Categories, Future_Memos, and Controls key-value table.
  */
 
@@ -328,7 +328,7 @@ const AccountEngine = {
     category: 'Apps Script (.gs)',
     summary: 'Party_Master CRUD, alias matching, duplicate prevention, and journal-derived party balances.',
     code: `/**
- * KhataLedger — PartyEngine.gs
+ * ṚTA by KARM — PartyEngine.gs
  * All balances are computed strictly from posted Journal rows — never hand-edited.
  */
 
@@ -464,7 +464,7 @@ const PartyEngine = {
     category: 'Apps Script (.gs)',
     summary: 'Separates confirmed pending interest receivable, cash interest income, interest expense, and TBD notes.',
     code: `/**
- * KhataLedger — InterestEngine.gs
+ * ṚTA by KARM — InterestEngine.gs
  * Ensures cash-received interest is never added to pending interest receivable
  * and confirmed interest is never double-counted.
  */
@@ -521,7 +521,7 @@ const InterestEngine = {
     category: 'Apps Script (.gs)',
     summary: 'Authoritative Journal-only calculation of liquid totals, debtors, creditors, and net position.',
     code: `/**
- * KhataLedger — NetPositionEngine.gs
+ * ṚTA by KARM — NetPositionEngine.gs
  * Computes exact Net Position exclusively from posted Journal rows.
  */
 
@@ -589,7 +589,7 @@ const NetPositionEngine = {
     category: 'Apps Script (.gs)',
     summary: 'Maintains derived Cash, Axis, UCO running passbooks and Pending_Transfers view.',
     code: `/**
- * KhataLedger — CashEngine.gs
+ * ṚTA by KARM — CashEngine.gs
  * Rebuilds Cash, Axis, and UCO sheets strictly from posted Journal rows.
  */
 
@@ -644,7 +644,7 @@ const CashEngine = {
     category: 'Apps Script (.gs)',
     summary: 'Server-side Gemini API adapter using Script Properties GEMINI_API_KEY, retry & safe JSON guard.',
     code: `/**
- * KhataLedger — GeminiService.gs
+ * ṚTA by KARM — GeminiService.gs
  * Parser & clarification assistant ONLY. Key stored in Script Properties.
  */
 
@@ -745,7 +745,7 @@ const GeminiService = {
     category: 'Apps Script (.gs)',
     summary: 'Assembles minimal runtime context, logs raw prompts & drafts, invokes GeminiService.',
     code: `/**
- * KhataLedger — Parser.gs
+ * ṚTA by KARM — Parser.gs
  * Orchestrates context assembly, Gemini parsing, and Draft_Vouchers staging.
  */
 

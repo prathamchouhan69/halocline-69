@@ -7,7 +7,7 @@ export const GS_MODULES_B: VaultFile[] = [
     category: 'Apps Script (.gs)',
     summary: 'Independent server-side double-entry validator, split check, limits, and preview builder.',
     code: `/**
- * KhataLedger — Validator.gs
+ * ṚTA by KARM — Validator.gs
  * Never trusts Gemini output. Validates every line, sum, party, limit, and warning.
  */
 
@@ -158,7 +158,7 @@ const Validator = {
     category: 'Apps Script (.gs)',
     summary: 'Atomic locked posting engine with idempotency hash, immutable Journal append, and refresh.',
     code: `/**
- * KhataLedger — VoucherEngine.gs
+ * ṚTA by KARM — VoucherEngine.gs
  * Atomic posting engine under LedgerLock. Never overwrites or deletes Journal rows.
  */
 
@@ -287,7 +287,7 @@ const VoucherEngine = {
     category: 'Apps Script (.gs)',
     summary: 'Immutable reversal voucher + optional corrected voucher linked to OriginalVoucherID.',
     code: `/**
- * KhataLedger — ReversalEngine.gs
+ * ṚTA by KARM — ReversalEngine.gs
  * Never deletes posted Journal rows; always creates mirrored reversal voucher.
  */
 
@@ -360,7 +360,7 @@ const ReversalEngine = {
     category: 'Apps Script (.gs)',
     summary: 'Daily close actual vs calculated check; opens Unreconciled drafts without silent auto-plugs.',
     code: `/**
- * KhataLedger — ReconciliationEngine.gs
+ * ṚTA by KARM — ReconciliationEngine.gs
  * Compares physical/bank closing against posted Journal calculation.
  * Never auto-plugs differences into income, expense, or net position.
  */
@@ -436,7 +436,7 @@ const ReconciliationEngine = {
     category: 'Apps Script (.gs)',
     summary: 'View-only KPI summary refresher written to Dashboard sheet after every posted voucher.',
     code: `/**
- * KhataLedger — DashboardEngine.gs
+ * ṚTA by KARM — DashboardEngine.gs
  * Read-only aggregation written to Dashboard sheet. Never controls balances.
  */
 
@@ -495,7 +495,7 @@ const DashboardEngine = {
     category: 'Apps Script (.gs)',
     summary: 'Creates all 23 sheets, headers, protections, party master, exact opening voucher, memos, and verifyOpeningBalance().',
     code: `/**
- * KhataLedger — Setup.gs
+ * ṚTA by KARM — Setup.gs
  * Run setupLedger() once on a fresh Google Sheet, then run verifyOpeningBalance().
  */
 
@@ -676,7 +676,7 @@ function verifyOpeningBalance() {
     category: 'Apps Script (.gs)',
     summary: 'Executable Apps Script test suite checking opening balances, validation, splits, limits, JSON guard, and idempotency.',
     code: `/**
- * KhataLedger — Tests.gs
+ * ṚTA by KARM — Tests.gs
  * Run runAllTests() from the Apps Script editor after setupLedger().
  */
 

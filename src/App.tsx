@@ -5,6 +5,8 @@ import { LedgerState, VoucherDraft } from './ledger/types';
 import type { LinkedSheetMeta } from './services/sheetsSync';
 import { CommandCentre, subtleButton } from './components/CommandCentre';
 import { Mark, type MarkName } from './components/Mark';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
+import { getSyncFreshness } from './ledger/extras';
 
 type TabKey = 'overview' | 'entry' | 'dashboard' | 'parties' | 'operations' | 'vault';
 
@@ -17,6 +19,7 @@ const SheetsSyncModal = lazy(() => import('./components/SheetsSyncModal').then(m
 
 const STORAGE_KEY = 'khataledger_state_v1';
 const SHEET_META_KEY = 'khataledger_sheet_meta_v1';
+const PRIVACY_KEY = 'rta_privacy_mode_v1';
 
 function isValidLedgerState(value: unknown): value is LedgerState {
   if (!value || typeof value !== 'object') return false;
@@ -142,6 +145,21 @@ export default function App() {
   const [sheetsOpen, setSheetsOpen] = useState(false);
   const [sheetsVisited, setSheetsVisited] = useState(false);
   const [linkedSheet, setLinkedSheet] = useState<LinkedSheetMeta | null>(() => loadLinkedSheetMeta());
+  const [privacyMode, setPrivacyMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PRIVACY_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PRIVACY_KEY, privacyMode ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [privacyMode]);
 
   useEffect(() => {
     try {
@@ -173,6 +191,8 @@ export default function App() {
   }, []);
 
   const balances = computeBalances(state);
+  const syncFreshness = getSyncFreshness(linkedSheet?.lastSyncedAt);
+  const syncNeedsAttention = Boolean(linkedSheet && syncFreshness.status !== 'fresh');
   const activeLabel = NAV_ITEMS.find(item => item.key === activeTab)?.label;
   const matchingPages = NAV_ITEMS.filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -236,7 +256,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-signal-base text-signal-ink md:pl-[218px]">
+    <div className={`min-h-dvh bg-signal-base text-signal-ink md:pl-[218px] ${privacyMode ? 'rta-privacy-active' : ''}`}>
       <a href="#workspace-content" className="sr-only z-50 rounded bg-signal-accent px-4 py-3 text-signal-action focus:not-sr-only focus:fixed focus:left-2 focus:top-2">Skip to content</a>
       <aside id="workspace-nav" className={`${menuOpen ? 'flex' : 'hidden'} fixed inset-x-0 top-[calc(64px+env(safe-area-inset-top))] z-30 max-h-[calc(100dvh-64px)] flex-col overflow-y-auto border-b border-signal-line bg-signal-sidebar px-4 pb-5 md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:max-h-none md:w-[218px] md:border-r md:border-b-0 md:pt-5`}>
         <button type="button" onClick={() => navigate('overview')} className="mb-7 hidden min-h-11 items-center gap-3 px-1 text-left md:flex">
@@ -258,8 +278,9 @@ export default function App() {
             </div>
           ))}
         </nav>
-        <div className="mt-auto hidden pt-8 md:block">
-          <div className="flex items-center gap-3 rounded-xl border border-signal-line bg-signal-panel p-3">
+        <div className="mt-auto space-y-3 pt-6">
+          <PWAInstallButton compact />
+          <div className="hidden items-center gap-3 rounded-xl border border-signal-line bg-signal-panel p-3 md:flex">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-signal-raised font-display text-signal-accent">K</span><span className="min-w-0 text-sm"><span className="block font-semibold">Karm Enterprises</span><span className="block text-signal-muted">Local workspace</span></span>
           </div>
         </div>
@@ -272,14 +293,40 @@ export default function App() {
           <span className="hidden text-sm text-signal-muted md:inline">Workspace</span><Mark name="chevron" className="hidden size-3.5 text-signal-muted md:inline" /><span className="hidden text-sm font-semibold md:inline">{activeLabel}</span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPrivacyMode((v) => !v)}
+            aria-pressed={privacyMode}
+            aria-label={privacyMode ? 'Show rupee amounts' : 'Blur rupee amounts for privacy'}
+            title={privacyMode ? 'Show amounts' : 'Privacy mode (blur amounts)'}
+            className={`${subtleButton} min-w-11 max-sm:px-2.5`}
+          >
+            <Mark name={privacyMode ? 'eyeOff' : 'eye'} className={`size-[17px] ${privacyMode ? 'text-signal-accent' : 'text-signal-muted'}`} />
+            <span className="hidden lg:inline">{privacyMode ? 'Hidden' : 'Privacy'}</span>
+          </button>
           <button ref={searchButton} type="button" onClick={openSearch} aria-label="Find a page" aria-keyshortcuts="Control+K Meta+K" className={`${subtleButton} min-w-11 max-sm:px-2.5`}><Mark name="search" className="size-[17px] text-signal-muted" /><span className="hidden sm:inline">Find a page</span><kbd className="ml-2 hidden rounded border border-signal-line px-1.5 font-mono text-xs text-signal-muted lg:inline">⌘ K</kbd></button>
-          <button type="button" onClick={openSheets} aria-label={linkedSheet ? 'Google Sheets: linked sheet details' : 'Google Sheets: local ledger'} className={`${subtleButton} min-w-11 max-sm:px-2.5`}><Mark name="sync" className="size-[17px] text-signal-cyan" /><span className="hidden sm:inline">{linkedSheet ? 'Sheet linked' : 'Local ledger'}</span></button>
+          <button
+            type="button"
+            onClick={openSheets}
+            aria-label={
+              linkedSheet
+                ? `Google Sheets: linked sheet details (${syncFreshness.label})`
+                : 'Google Sheets & local backup'
+            }
+            className={`${subtleButton} relative min-w-11 max-sm:px-2.5`}
+          >
+            <Mark name="sync" className={`size-[17px] ${syncNeedsAttention ? 'text-signal-amber' : 'text-signal-cyan'}`} />
+            <span className="hidden sm:inline">{linkedSheet ? 'Sheet linked' : 'Local ledger'}</span>
+            {syncNeedsAttention && (
+              <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-signal-amber ring-2 ring-signal-base" />
+            )}
+          </button>
         </div>
       </header>
 
       <main id="workspace-content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-[1510px] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8">
         <WorkspaceErrorBoundary onRecover={() => navigate('overview')}>
-        {activeTab === 'overview' && <CommandCentre state={state} balances={balances} linkedSheetTitle={linkedSheet?.title || null} openEntry={() => navigate('entry')} openParties={() => navigate('parties')} openMemos={() => navigate('parties', true)} openRules={() => navigate('operations')} openReports={() => navigate('dashboard')} />}
+        {activeTab === 'overview' && <CommandCentre state={state} balances={balances} linkedSheetTitle={linkedSheet?.title || null} lastSyncedAt={linkedSheet?.lastSyncedAt || null} openEntry={() => navigate('entry')} openParties={() => navigate('parties')} openMemos={() => navigate('parties', true)} openRules={() => navigate('operations')} openReports={() => navigate('dashboard')} />}
         {activeTab !== 'overview' && <div className="ledger-skin min-w-0">
         <header className="mb-6 flex items-center gap-3 border-b border-signal-line pb-5">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-signal-line bg-signal-panel text-signal-accent"><Mark name={NAV_ITEMS.find(item => item.key === activeTab)?.icon ?? 'overview'} /></span>
@@ -297,15 +344,12 @@ export default function App() {
           />
         )}
         {activeTab === 'dashboard' && (
-          <>
-          <p className="mb-4 rounded-lg border border-signal-line bg-signal-panel p-3 text-sm text-signal-muted">The historical net trend and opening bridge include illustrative baseline values. Current balances are from the local ledger.</p>
           <DashboardView
             state={state}
             onResetLedger={() => { resetDialog.current?.showModal(); resetCancel.current?.focus(); }}
             onOpenSheetsSync={openSheets}
             linkedSheetTitle={linkedSheet?.title || null}
           />
-          </>
         )}
         {activeTab === 'parties' && (
           <PartiesView
@@ -380,6 +424,8 @@ export default function App() {
               </button>
             </div>
         </dialog>
+
+        <OfflineIndicator />
     </div>
   );
 }

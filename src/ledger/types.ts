@@ -116,6 +116,8 @@ export interface PartyRecord {
   alert: string;
   tbdInterest: boolean;
   notes: string;
+  interestRateMonthly?: number | null;
+  dueDay?: number | null;
 }
 
 export interface ComputedPartyBalance extends PartyRecord {

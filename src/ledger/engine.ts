@@ -1527,6 +1527,8 @@ export function addParty(
     phone?: string;
     type: 'Debtor' | 'Creditor' | 'Both';
     notes?: string;
+    interestRateMonthly?: number | null;
+    dueDay?: number | null;
   },
   state: LedgerState,
 ): { ok: boolean; error?: string; state: LedgerState; party?: PartyRecord } {
@@ -1545,6 +1547,24 @@ export function addParty(
   }
   if (phone && state.parties.some((p) => p.phone && p.phone === phone)) {
     return { ok: false, error: `Phone "${phone}" is already registered to another party.`, state };
+  }
+
+  let interestRateMonthly: number | null = null;
+  if (input.interestRateMonthly !== undefined && input.interestRateMonthly !== null) {
+    const rate = Number(input.interestRateMonthly);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+      return { ok: false, error: 'Monthly interest rate must be between 0% and 100%.', state };
+    }
+    interestRateMonthly = round2(rate);
+  }
+
+  let dueDay: number | null = null;
+  if (input.dueDay !== undefined && input.dueDay !== null) {
+    const day = Math.trunc(Number(input.dueDay));
+    if (!Number.isFinite(day) || day < 1 || day > 31) {
+      return { ok: false, error: 'Due day must be between 1 and 31.', state };
+    }
+    dueDay = day;
   }
 
   const maxCode = state.parties.reduce((max, p) => {
@@ -1569,6 +1589,8 @@ export function addParty(
     alert: '',
     tbdInterest: false,
     notes: input.notes?.trim() || '',
+    interestRateMonthly,
+    dueDay,
   };
 
   return {
@@ -1585,6 +1607,200 @@ export function addParty(
           voucherId: '',
           user: 'owner',
           details: JSON.stringify({ partyCode, canonicalName: name, type: input.type }),
+        },
+        ...state.auditLog,
+      ],
+    },
+  };
+}
+
+export function updateParty(
+  partyCode: string,
+  input: {
+    mnemonic: string;
+    canonicalName: string;
+    aliases?: string;
+    phone?: string;
+    type: 'Debtor' | 'Creditor' | 'Both';
+    notes?: string;
+    interestRateMonthly?: number | null;
+    dueDay?: number | null;
+  },
+  state: LedgerState,
+): { ok: boolean; error?: string; state: LedgerState; party?: PartyRecord } {
+  const existing = state.parties.find((p) => p.partyCode === partyCode);
+  if (!existing) {
+    return { ok: false, error: `Party "${partyCode}" not found.`, state };
+  }
+
+  const name = input.canonicalName.trim();
+  const mnemonic = input.mnemonic.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const phone = (input.phone || '').trim();
+
+  if (!name) return { ok: false, error: 'Canonical name is required.', state };
+  if (!mnemonic) return { ok: false, error: 'Short mnemonic is required.', state };
+
+  if (state.parties.some((p) => p.partyCode !== partyCode && p.canonicalName.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, error: `A party named "${name}" already exists.`, state };
+  }
+  if (state.parties.some((p) => p.partyCode !== partyCode && p.mnemonic.toUpperCase() === mnemonic)) {
+    return { ok: false, error: `Mnemonic "${mnemonic}" is already in use.`, state };
+  }
+  if (phone && state.parties.some((p) => p.partyCode !== partyCode && p.phone && p.phone === phone)) {
+    return { ok: false, error: `Phone "${phone}" is already registered to another party.`, state };
+  }
+
+  let interestRateMonthly: number | null = null;
+  if (input.interestRateMonthly !== undefined && input.interestRateMonthly !== null) {
+    const rate = Number(input.interestRateMonthly);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+      return { ok: false, error: 'Monthly interest rate must be between 0% and 100%.', state };
+    }
+    interestRateMonthly = round2(rate);
+  }
+
+  let dueDay: number | null = null;
+  if (input.dueDay !== undefined && input.dueDay !== null) {
+    const day = Math.trunc(Number(input.dueDay));
+    if (!Number.isFinite(day) || day < 1 || day > 31) {
+      return { ok: false, error: 'Due day must be between 1 and 31.', state };
+    }
+    dueDay = day;
+  }
+
+  const aliasList = Array.from(
+    new Set(
+      (input.aliases || '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+        .concat(name.toLowerCase()),
+    ),
+  );
+
+  const updated: PartyRecord = {
+    ...existing,
+    mnemonic,
+    canonicalName: name,
+    aliases: aliasList,
+    phone,
+    type: input.type,
+    notes: input.notes?.trim() ?? existing.notes,
+    interestRateMonthly,
+    dueDay,
+  };
+
+  return {
+    ok: true,
+    party: updated,
+    state: {
+      ...state,
+      parties: state.parties.map((p) => (p.partyCode === partyCode ? updated : p)),
+      auditLog: [
+        {
+          timestamp: new Date().toISOString(),
+          action: 'PARTY_UPDATED',
+          promptId: '',
+          voucherId: '',
+          user: 'owner',
+          details: JSON.stringify({
+            partyCode,
+            canonicalName: name,
+            mnemonic,
+            phone,
+            type: input.type,
+            interestRateMonthly,
+            dueDay,
+          }),
+        },
+        ...state.auditLog,
+      ],
+    },
+  };
+}
+
+export function updateControls(
+  input: {
+    cashLimit: number;
+    axisLimit: number;
+    ucoLimit: number;
+    dailyCloseRequired: boolean;
+  },
+  state: LedgerState,
+): { ok: boolean; error?: string; state: LedgerState } {
+  const cashLimit = round2(Number(input.cashLimit));
+  const axisLimit = round2(Number(input.axisLimit));
+  const ucoLimit = round2(Number(input.ucoLimit));
+
+  if (![cashLimit, axisLimit, ucoLimit].every((v) => Number.isFinite(v))) {
+    return { ok: false, error: 'All account limits must be valid numbers.', state };
+  }
+  if (cashLimit > 0 || axisLimit > 0 || ucoLimit > 0) {
+    return { ok: false, error: 'Negative balance limits must be ₹0 or negative (e.g. -5000).', state };
+  }
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      controls: {
+        ...state.controls,
+        cashLimit,
+        axisLimit,
+        ucoLimit,
+        dailyCloseRequired: Boolean(input.dailyCloseRequired),
+      },
+      auditLog: [
+        {
+          timestamp: new Date().toISOString(),
+          action: 'CONTROLS_UPDATED',
+          promptId: '',
+          voucherId: '',
+          user: 'owner',
+          details: JSON.stringify({
+            cashLimit,
+            axisLimit,
+            ucoLimit,
+            dailyCloseRequired: Boolean(input.dailyCloseRequired),
+          }),
+        },
+        ...state.auditLog,
+      ],
+    },
+  };
+}
+
+export function updateCategories(
+  categories: string[],
+  state: LedgerState,
+): { ok: boolean; error?: string; state: LedgerState } {
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const raw of categories) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(trimmed);
+  }
+  if (cleaned.length === 0) {
+    return { ok: false, error: 'Keep at least one expense category.', state };
+  }
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      categories: cleaned,
+      auditLog: [
+        {
+          timestamp: new Date().toISOString(),
+          action: 'CATEGORIES_UPDATED',
+          promptId: '',
+          voucherId: '',
+          user: 'owner',
+          details: JSON.stringify({ count: cleaned.length, categories: cleaned }),
         },
         ...state.auditLog,
       ],

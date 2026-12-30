@@ -9,6 +9,7 @@ import {
   round2,
   summarizeJournalRange,
 } from '../ledger/engine';
+import { buildDailyNetTrend, buildMonthlyPnL } from '../ledger/extras';
 import { LedgerState } from '../ledger/types';
 import { DateRangeFilter } from './DateRangeFilter';
 
@@ -66,24 +67,23 @@ export function DashboardView({
   const liabilities = round2(b.creditorsPrincipal + b.interestPayable);
   const maxBar = Math.max(assetsIncl, liabilities, 1);
 
-  // Net trend 22 Dec -> 29 Dec (derived backward from current live net for 29 Dec point)
-  const deltaAfterOpening = round2(b.netInclConfirmedInterest - 154450);
-  const trendPoints = [
-    { label: '22 Dec', value: 149200 },
-    { label: '24 Dec', value: 151100 },
-    { label: '26 Dec', value: 152850 },
-    { label: '28 Dec', value: 154450 },
-    { label: '29 Dec', value: 154450 + deltaAfterOpening },
-  ];
-  const minTrend = Math.min(...trendPoints.map((t) => t.value)) - 2000;
-  const maxTrend = Math.max(...trendPoints.map((t) => t.value)) + 2000;
-  const svgPoints = trendPoints
-    .map((pt, i) => {
-      const x = 36 + (i / (trendPoints.length - 1)) * 288;
-      const y = 132 - ((pt.value - minTrend) / Math.max(maxTrend - minTrend, 1)) * 96;
-      return `${x},${y}`;
-    })
-    .join(' ');
+  // Live journal-derived daily net position trend (zero illustrative values)
+  const dailyTrend = buildDailyNetTrend(state);
+  const monthlyPnL = buildMonthlyPnL(state);
+  const trendPoints =
+    dailyTrend.length > 0
+      ? dailyTrend.map((d) => ({ label: d.label, value: d.netInclConfirmedInterest, date: d.date, vouchers: d.voucherCount }))
+      : [{ label: state.controls.openingDate.slice(5), value: b.netInclConfirmedInterest, date: state.controls.openingDate, vouchers: 0 }];
+  const minTrendVal = Math.min(...trendPoints.map((t) => t.value));
+  const maxTrendVal = Math.max(...trendPoints.map((t) => t.value));
+  const trendPad = Math.max(1000, Math.round((maxTrendVal - minTrendVal) * 0.25));
+  const minTrend = minTrendVal - trendPad;
+  const maxTrend = maxTrendVal + trendPad;
+  const trendX = (i: number) =>
+    trendPoints.length === 1 ? 180 : 38 + (i / (trendPoints.length - 1)) * 284;
+  const trendY = (v: number) =>
+    132 - ((v - minTrend) / Math.max(maxTrend - minTrend, 1)) * 96;
+  const svgPoints = trendPoints.map((pt, i) => `${trendX(i)},${trendY(pt.value)}`).join(' ');
 
   // Liquid Split Donut math
   const liquidPos = [
@@ -101,13 +101,12 @@ export function DashboardView({
     return { ...seg, dash, offset };
   });
 
-  // Waterfall Net Change steps (always reconciles identically to b.netInclConfirmedInterest)
+  // Live Waterfall Net Change bridge strictly from Opening Balance Equity to Live Net
+  const openingNet = round2(b.openingEquityExclInterest + b.openingEquityConfirmedInterest);
   const expAndIntExp = round2(-(b.totalExpenses + b.interestExpense));
-  const otherAdj = round2(b.netInclConfirmedInterest - (154450 + b.interestIncome + expAndIntExp));
+  const otherAdj = round2(b.netInclConfirmedInterest - (openingNet + b.interestIncome + expAndIntExp));
   const rawSteps: Array<{ label: string; kind: 'total' | 'delta'; value: number }> = [
-    { label: '22 Dec', kind: 'total', value: 149200 },
-    { label: 'Bridge', kind: 'delta', value: 5250 },
-    { label: '29 Dec Open', kind: 'total', value: 154450 },
+    { label: 'Opening Net', kind: 'total', value: openingNet },
     { label: 'Int. Income', kind: 'delta', value: b.interestIncome },
     { label: 'Exp. & Int.', kind: 'delta', value: expAndIntExp },
   ];
@@ -130,8 +129,11 @@ export function DashboardView({
   const wfAllVals = waterfallBars.flatMap((w) =>
     w.kind === 'total' ? [w.end] : [w.start, w.end],
   );
-  const wfMin = Math.floor((Math.min(144000, ...wfAllVals) - 4000) / 1000) * 1000;
-  const wfMax = Math.ceil((Math.max(158000, ...wfAllVals) + 4000) / 1000) * 1000;
+  const wfRawMin = Math.min(...wfAllVals);
+  const wfRawMax = Math.max(...wfAllVals);
+  const wfPad = Math.max(2000, Math.round((wfRawMax - wfRawMin) * 0.25));
+  const wfMin = Math.floor((wfRawMin - wfPad) / 1000) * 1000;
+  const wfMax = Math.ceil((wfRawMax + wfPad) / 1000) * 1000;
   const wfRange = Math.max(wfMax - wfMin, 1);
   const wfChartTop = 24;
   const wfChartBottom = 148;
@@ -270,22 +272,40 @@ export function DashboardView({
       {/* Charts row 1 */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <section className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-900">Net Position Trend (22 Dec – 29 Dec)</h3>
-          <p className="text-xs text-slate-500 mt-0.5 mb-3">Incl. confirmed interest receivable</p>
-          <svg viewBox="0 0 360 165" className="w-full h-40" role="img" aria-label="Net position trend line chart">
+          <h3 className="text-sm font-semibold text-slate-900">Live Daily Net Trend</h3>
+          <p className="text-xs text-slate-500 mt-0.5 mb-3">
+            {trendPoints.length === 1
+              ? `Single active date (${trendPoints[0].label}) — grows automatically as you post across days`
+              : `${trendPoints[0].label} – ${trendPoints[trendPoints.length - 1].label} · derived strictly from Journal`}
+          </p>
+          <svg viewBox="0 0 360 165" className="w-full h-40" role="img" aria-label="Live daily net position trend chart">
             {[0, 1, 2, 3].map((i) => (
               <line key={i} x1="32" y1={32 + i * 33} x2="332" y2={32 + i * 33} stroke="var(--color-signal-line)" strokeWidth="1" />
             ))}
-            <polyline fill="none" stroke="var(--color-signal-accent)" strokeWidth="2.5" strokeLinejoin="round" points={svgPoints} />
+            {trendPoints.length === 1 ? (
+              <line x1="64" y1={trendY(trendPoints[0].value)} x2="296" y2={trendY(trendPoints[0].value)} stroke="var(--color-signal-accent)" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.6" />
+            ) : (
+              <polyline fill="none" stroke="var(--color-signal-accent)" strokeWidth="2.5" strokeLinejoin="round" points={svgPoints} />
+            )}
             {trendPoints.map((pt, i) => {
-              const x = 36 + (i / (trendPoints.length - 1)) * 288;
-              const y = 132 - ((pt.value - minTrend) / Math.max(maxTrend - minTrend, 1)) * 96;
+              const x = trendX(i);
+              const y = trendY(pt.value);
+              const showLabel =
+                trendPoints.length <= 6 || i === 0 || i === trendPoints.length - 1 || i % Math.ceil(trendPoints.length / 5) === 0;
               return (
-                <g key={pt.label}>
-                  <circle cx={x} cy={y} r="3.5" fill="var(--color-signal-accent)" />
-                  <text x={x} y="154" textAnchor="middle" fontSize="12" fill="var(--color-signal-muted)">
-                    {pt.label}
-                  </text>
+                <g key={pt.date}>
+                  <title>{`${pt.date}: ${formatINR(pt.value)} (${pt.vouchers} vouchers)`}</title>
+                  <circle cx={x} cy={y} r={trendPoints.length === 1 ? '5' : '3.5'} fill="var(--color-signal-accent)" />
+                  {trendPoints.length === 1 && (
+                    <text x={x} y={y - 12} textAnchor="middle" fontSize="11.5" fontFamily="DM Mono, monospace" fill="var(--color-signal-ink)">
+                      {formatINR(pt.value)}
+                    </text>
+                  )}
+                  {showLabel && (
+                    <text x={x} y="154" textAnchor="middle" fontSize="11" fill="var(--color-signal-muted)">
+                      {pt.label}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -372,7 +392,7 @@ export function DashboardView({
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Waterfall Net Change</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Bridge from 22 Dec baseline to live net position incl. confirmed interest
+                Live bridge from Opening Balance Equity to current net position incl. confirmed interest
               </p>
             </div>
             <span className="text-xs font-mono tabular-nums font-semibold text-[#0f5132]">
@@ -518,6 +538,64 @@ export function DashboardView({
           </p>
         </section>
       </div>
+
+      {/* Monthly P&L Summary */}
+      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">Monthly P&amp;L Summary</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Strict income &amp; expense view derived from Journal lines (principal loans, repayments, and transfers excluded).
+          </p>
+        </div>
+        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500">
+                <th className="py-2.5 px-3 text-left font-medium">Month</th>
+                <th className="py-2.5 px-3 text-right font-medium">Interest Income</th>
+                <th className="py-2.5 px-3 text-right font-medium">Interest Expense</th>
+                <th className="py-2.5 px-3 text-right font-medium">Expenses</th>
+                <th className="py-2.5 px-3 text-right font-medium">Net P&amp;L</th>
+                <th className="py-2.5 px-3 text-right font-medium">Opening Int. Eq.</th>
+                <th className="py-2.5 px-3 text-right font-medium">Vouchers</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {monthlyPnL.map((row) => (
+                <tr key={row.month}>
+                  <td className="py-2.5 px-3 font-medium text-slate-900 whitespace-nowrap">{row.label}</td>
+                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 whitespace-nowrap">
+                    {formatINR(row.interestIncome)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-red-700 whitespace-nowrap">
+                    {formatINR(row.interestExpense)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-red-700 whitespace-nowrap">
+                    {formatINR(row.operatingExpenses)}
+                  </td>
+                  <td
+                    className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                      row.netOperatingResult > 0
+                        ? 'text-emerald-700'
+                        : row.netOperatingResult < 0
+                          ? 'text-red-700'
+                          : 'text-slate-900'
+                    }`}
+                  >
+                    {formatINR(row.netOperatingResult)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-500 whitespace-nowrap">
+                    {formatINR(row.equityInterestAdjustments)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
+                    {row.voucherCount}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* Rankings row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

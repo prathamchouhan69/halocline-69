@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Plus, RotateCcw, Sparkles, Check, AlertTriangle, CornerDownLeft, Trash2 } from './Mark';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Bookmark, Mic, MicOff, Plus, RotateCcw, Sparkles, Check, AlertTriangle, CornerDownLeft, Trash2, X } from './Mark';
 import {
   computeBalances,
   formatINR,
@@ -7,6 +7,11 @@ import {
   previewDraft,
   round2,
 } from '../ledger/engine';
+import {
+  loadSavedTemplates,
+  persistSavedTemplates,
+  type SavedTemplate,
+} from '../ledger/extras';
 import { applyClarificationAnswer, parseShorthandPrompt } from '../ledger/parser';
 import {
   ClarificationQuestion,
@@ -75,6 +80,113 @@ export function EntryView({
   const [ackNet, setAckNet] = useState(false);
   const [ackNeg, setAckNeg] = useState(false);
   const [loadingGemini, setLoadingGemini] = useState(false);
+  const [templates, setTemplates] = useState<SavedTemplate[]>(() => loadSavedTemplates());
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [templateLabel, setTemplateLabel] = useState('');
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, []);
+
+  const handleToggleVoice = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      setVoiceNote(null);
+      return;
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        continuous: boolean;
+        onresult: ((event: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+        onerror: ((event: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        continuous: boolean;
+        onresult: ((event: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+        onerror: ((event: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+    };
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNote('Voice dictation is not supported in this browser. Try Chrome or Edge.');
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'en-IN';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onresult = (event) => {
+        const lastIdx = event.results.length - 1;
+        const transcript = event.results[lastIdx]?.[0]?.transcript?.trim() || '';
+        if (transcript) {
+          setPrompt((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+          setVoiceNote(`Heard: "${transcript}"`);
+        }
+      };
+      rec.onerror = (event) => {
+        const err = event.error || 'unknown';
+        setVoiceNote(
+          err === 'not-allowed'
+            ? 'Microphone permission denied. Allow mic access in browser settings.'
+            : `Voice input stopped (${err}).`,
+        );
+        setListening(false);
+      };
+      rec.onend = () => {
+        setListening(false);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = rec;
+      setVoiceNote('Listening… speak e.g. "Paid Papa 5000 by UCO"');
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+      setVoiceNote('Could not start microphone.');
+    }
+  };
+
+  const handleSaveTemplate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedPrompt = prompt.trim();
+    const cleanedLabel = templateLabel.trim() || cleanedPrompt.slice(0, 24);
+    if (!cleanedPrompt) return;
+    const next: SavedTemplate[] = [
+      { id: `tpl-${Date.now()}`, label: cleanedLabel, prompt: cleanedPrompt },
+      ...templates.filter((t) => t.prompt !== cleanedPrompt),
+    ].slice(0, 20);
+    setTemplates(next);
+    persistSavedTemplates(next);
+    setTemplateLabel('');
+    setSavingTemplate(false);
+  };
+
+  const handleDeleteTemplate = (id: string) => {
+    const next = templates.filter((t) => t.id !== id);
+    setTemplates(next);
+    persistSavedTemplates(next);
+  };
 
   useEffect(() => {
     if (!preloadedDraft) return;
@@ -367,6 +479,22 @@ export function EntryView({
               {loadingGemini ? 'Parsing...' : 'Parse (Gemini)'}
             </button>
 
+            <button
+              type="button"
+              onClick={handleToggleVoice}
+              aria-pressed={listening}
+              aria-label={listening ? 'Stop voice dictation' : 'Start voice dictation'}
+              title={listening ? 'Stop listening' : 'Dictate entry by voice (en-IN)'}
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                listening
+                  ? 'border-red-300 bg-red-50 text-red-700 animate-pulse'
+                  : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              {listening ? <MicOff className="w-4 h-4 shrink-0" /> : <Mic className="w-4 h-4 shrink-0 text-[#0f5132]" />}
+              {listening ? 'Listening…' : 'Voice'}
+            </button>
+
             {(draft || question || prompt) && (
               <button
                 type="button"
@@ -374,6 +502,7 @@ export function EntryView({
                   setPrompt('');
                   resetComposer();
                   setSuccessMsg(null);
+                  setVoiceNote(null);
                 }}
                 className="col-span-2 sm:col-span-1 inline-flex items-center justify-center min-h-[40px] px-3 py-2 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
               >
@@ -381,24 +510,116 @@ export function EntryView({
               </button>
             )}
           </div>
+          {voiceNote && (
+            <p role="status" className="mt-2 text-xs text-slate-600">
+              {voiceNote}
+            </p>
+          )}
 
-          <div className="mt-4 pt-4 border-t border-slate-100">
-            <p className="text-xs font-medium text-slate-500 mb-2">Quick sample prompts</p>
-            <div className="flex flex-wrap gap-1.5">
-              {EXAMPLE_PROMPTS.map((ex) => (
-                <button
-                  key={ex.label}
-                  type="button"
-                  onClick={() => {
-                    setPrompt(ex.prompt);
-                    setErrorMsg(null);
-                    setSuccessMsg(null);
-                  }}
-                  className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  {ex.label}
-                </button>
-              ))}
+          <div className="mt-4 pt-4 border-t border-slate-100 space-y-3">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                  <Bookmark className="w-3.5 h-3.5" />
+                  Saved templates
+                </p>
+                {prompt.trim() && !savingTemplate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTemplateLabel('');
+                      setSavingTemplate(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f5132] hover:underline cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    Save current as template
+                  </button>
+                )}
+              </div>
+
+              {savingTemplate && (
+                <form onSubmit={handleSaveTemplate} className="mb-2.5 flex flex-col sm:flex-row gap-2">
+                  <input
+                    aria-label="Template name"
+                    value={templateLabel}
+                    onChange={(e) => setTemplateLabel(e.target.value)}
+                    placeholder="Template label (e.g. Monthly Interest)"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSavingTemplate(false)}
+                      className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {templates.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Type a frequent entry above and tap &ldquo;Save current as template&rdquo;.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {templates.map((tpl) => (
+                    <div
+                      key={tpl.id}
+                      className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50/50 overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrompt(tpl.prompt);
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                        }}
+                        title={tpl.prompt}
+                        className="px-2.5 py-1.5 text-xs font-semibold text-[#0f5132] hover:bg-emerald-50 whitespace-nowrap cursor-pointer"
+                      >
+                        {tpl.label}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove template ${tpl.label}`}
+                        onClick={() => handleDeleteTemplate(tpl.id)}
+                        className="px-1.5 py-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <p className="text-xs font-medium text-slate-500 mb-2">Quick sample prompts</p>
+              <div className="flex flex-wrap gap-1.5">
+                {EXAMPLE_PROMPTS.map((ex) => (
+                  <button
+                    key={ex.label}
+                    type="button"
+                    onClick={() => {
+                      setPrompt(ex.prompt);
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                    }}
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -965,7 +1186,15 @@ export function EntryView({
             </div>
           </div>
           <div className="mt-3 text-xs text-slate-500">
-            Amit chacha interest: TBD (₹0 confirmed) · Memos excluded: {formatINR(state.futureMemos.reduce((s, m) => s + m.amount, 0))}
+            {balances.tbdInterestParties.length > 0
+              ? `${balances.tbdInterestParties.join(', ')} interest: TBD (₹0 confirmed)`
+              : 'All pending interest confirmed'}
+            {' · Memos excluded: '}
+            {formatINR(
+              state.futureMemos
+                .filter((m) => m.status !== 'PROMOTED')
+                .reduce((s, m) => s + m.amount, 0),
+            )}
           </div>
         </section>
 

@@ -34,6 +34,16 @@ const geometry = {
   copy: 'M8 10l2-2h10v12H8V10Zm-4 5V6l2-2h9',
   newFile: 'M4 6 7 3h9l4 4v14H4V6Zm7 6v5m-2.5-2.5h5',
   signOut: 'M13 5H4v14h9m-3-7h11m-4-4 4 4-4 4',
+  print: 'M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6v-7Z',
+  bookmark: 'M6 4h12v17l-6-4-6 4V4Z',
+  share: 'M4 12v8h16v-8m-4-5-4-4-4 4m4-4v13',
+  wifiOff: 'M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.7M19 13a10 10 0 0 0-2.1-1.7M12 20h.01',
+  mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-7 9a7 7 0 0 0 14 0m-7 7v3m-3 0h6',
+  micOff: 'M2 2l20 20M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3M19 12a7 7 0 0 1-1.1 3.7M5 12a7 7 0 0 0 10.6 6M12 19v3m-3 0h6',
+  eye: 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  eyeOff: 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a16.8 16.8 0 0 1-2.5 3.4M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7c1.6 0 3.1-.4 4.4-1',
+  edit: 'M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z',
+  sliders: 'M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6',
 } as const;
 
 export type MarkName = keyof typeof geometry;
@@ -69,3 +79,13 @@ export const ExternalLink = bind('diagonal');
 export const FilePlus2 = bind('newFile');
 export const Link2 = bind('sync');
 export const LogOut = bind('signOut');
+export const Printer = bind('print');
+export const Bookmark = bind('bookmark');
+export const Share2 = bind('share');
+export const WifiOff = bind('wifiOff');
+export const Mic = bind('mic');
+export const MicOff = bind('micOff');
+export const Eye = bind('eye');
+export const EyeOff = bind('eyeOff');
+export const Pencil = bind('edit');
+export const SlidersHorizontal = bind('sliders');

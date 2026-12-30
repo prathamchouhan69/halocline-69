@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatINR } from '../ledger/engine';
+import { getSyncFreshness } from '../ledger/extras';
 import type { LedgerBalances, LedgerState } from '../ledger/types';
 import { Mark, type MarkName } from './Mark';
 
@@ -52,6 +53,7 @@ type Props = {
   state: LedgerState;
   balances: LedgerBalances;
   linkedSheetTitle?: string | null;
+  lastSyncedAt?: string | null;
   openEntry: () => void;
   openReports: () => void;
   openParties: () => void;
@@ -59,7 +61,7 @@ type Props = {
   openRules: () => void;
 };
 
-export function CommandCentre({ state, balances: b, linkedSheetTitle, openEntry, openReports, openParties, openMemos, openRules }: Props) {
+export function CommandCentre({ state, balances: b, linkedSheetTitle, lastSyncedAt, openEntry, openReports, openParties, openMemos, openRules }: Props) {
   const [activeAccount, setActiveAccount] = useState<number | null>(null);
   const accounts = [
     { label: 'Cash in hand', value: b.cash, fill: 'bg-signal-accent' },
@@ -97,7 +99,7 @@ export function CommandCentre({ state, balances: b, linkedSheetTitle, openEntry,
           </div>
           <div className="relative min-w-0">
             <p className="flex items-center gap-2 text-sm font-semibold text-signal-accent"><Mark name="layers" className="size-4" /> Net position</p>
-            <p className="mt-2 break-words font-mono text-[clamp(1.9rem,6vw,3.7rem)] font-medium leading-none tracking-[-.055em]">{formatINR(b.netInclConfirmedInterest)}</p>
+            <p className="mt-2 break-words font-mono tabular-nums text-[clamp(1.9rem,6vw,3.7rem)] font-medium leading-none tracking-[-.055em]">{formatINR(b.netInclConfirmedInterest)}</p>
             <p className="mt-3 text-sm text-signal-muted">Including confirmed interest</p>
           </div>
           <button type="button" onClick={openReports} aria-label={`${b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}: open reports`} className="relative inline-flex min-h-11 max-w-full items-center gap-2 self-start rounded-lg border border-signal-line bg-signal-base/95 px-3 text-left text-sm font-semibold whitespace-nowrap hover:bg-signal-raised lg:self-end">
@@ -112,7 +114,7 @@ export function CommandCentre({ state, balances: b, linkedSheetTitle, openEntry,
                 <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-signal-muted"><Mark name={metric.icon} className={`size-[17px] shrink-0 ${metric.colour}`} />{metric.label}</span>
                 <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
               </span>
-              <span className="mt-2 block break-words font-mono text-[clamp(1.15rem,3vw,1.65rem)] font-medium leading-tight tracking-[-.045em]">{formatINR(metric.value)}</span>
+              <span className="mt-2 block break-words font-mono tabular-nums text-[clamp(1.15rem,3vw,1.65rem)] font-medium leading-tight tracking-[-.045em]">{formatINR(metric.value)}</span>
               <span className="mt-1 block text-sm leading-5 text-signal-muted">{metric.note}</span>
             </button>
           ))}
@@ -128,7 +130,7 @@ export function CommandCentre({ state, balances: b, linkedSheetTitle, openEntry,
           <div className="mt-4 grid gap-1">
             {accounts.map((account, i) => (
               <button key={account.label} type="button" aria-pressed={activeAccount === i} onClick={() => setActiveAccount(activeAccount === i ? null : i)} className="w-full rounded-lg px-2 py-2 text-left hover:bg-signal-raised aria-pressed:bg-signal-raised">
-                <span className="flex flex-wrap items-center justify-between gap-x-2 text-sm"><span className="text-signal-muted">{account.label}</span><span className="font-mono font-medium text-signal-ink">{formatINR(account.value)}</span></span>
+                <span className="flex flex-wrap items-center justify-between gap-x-2 text-sm"><span className="text-signal-muted">{account.label}</span><span className="font-mono tabular-nums font-medium text-signal-ink">{formatINR(account.value)}</span></span>
                 <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-signal-track" aria-hidden="true"><span className={`block h-full rounded-full ${account.fill}`} style={{ width: `${Math.abs(account.value) / capacity * 100}%` }} /></span>
               </button>
             ))}
@@ -154,7 +156,19 @@ export function CommandCentre({ state, balances: b, linkedSheetTitle, openEntry,
 
       <section aria-labelledby="activity-title" className={`${panel} min-w-0 p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div><h2 id="activity-title" className="text-xl font-semibold text-signal-ink">Recent activity</h2><p className="mt-1 text-sm text-signal-muted">{openingOnly ? `Starter opening balances · ${linkedSheetTitle ? `Linked to ${linkedSheetTitle}` : 'Not synced to Google Sheets'}` : 'Latest vouchers in the local ledger'}</p></div>
+          <div>
+            <h2 id="activity-title" className="text-xl font-semibold text-signal-ink">Recent activity</h2>
+            <p className="mt-1 text-sm text-signal-muted">
+              {openingOnly
+                ? `Starter opening balances · ${linkedSheetTitle ? `Linked to ${linkedSheetTitle}` : 'Not synced to Google Sheets'}`
+                : 'Latest vouchers in the local ledger'}
+              {linkedSheetTitle && (() => {
+                const sync = getSyncFreshness(lastSyncedAt);
+                const cls = sync.status === 'overdue' || sync.status === 'stale' ? 'text-signal-amber font-medium' : '';
+                return <span className={cls}> · {sync.label}</span>;
+              })()}
+            </p>
+          </div>
           <button type="button" onClick={openReports} className={subtleButton}>View ledger <Mark name="right" className="size-4" /></button>
         </div>
         {recent.length ? (
@@ -163,7 +177,7 @@ export function CommandCentre({ state, balances: b, linkedSheetTitle, openEntry,
               <li key={voucher.voucherId} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                 <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-signal-raised text-signal-accent"><Mark name="note" className="size-[18px]" /></span>
                 <span className="min-w-[120px] flex-1 break-words text-signal-ink">{voucher.mode === 'OPENING' ? 'Opening balance' : voucher.userRemark || voucher.aiRemark || voucher.voucherId}<span className="mt-0.5 block text-signal-muted">{showDate(voucher.date)} · {voucher.status === 'POSTED' ? 'Posted' : 'Reversed'}</span></span>
-                <span className="font-mono text-signal-ink">{voucher.mode === 'OPENING' ? '—' : formatINR(voucher.totalAmount)}</span>
+                <span className="font-mono tabular-nums text-signal-ink">{voucher.mode === 'OPENING' ? '—' : formatINR(voucher.totalAmount)}</span>
               </li>
             ))}
           </ul>
