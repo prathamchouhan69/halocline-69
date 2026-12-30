@@ -1,29 +1,57 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Manrope:wght@400..800&family=Noto+Sans+Devanagari:wght@400..700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400..600&family=Noto+Sans+Devanagari:wght@400..700&family=Space+Grotesk:wght@400..700&display=swap");
 @import "tailwindcss";
 @import "./components/ledger-skin.css";
 
 @theme {
-  --font-display: "Fraunces", "Noto Sans Devanagari", Georgia, serif;
-  --font-body: "Manrope", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-mono: "DM Mono", "Noto Sans Devanagari", ui-monospace, monospace;
-  --color-signal-base: #0d0f17;
-  --color-signal-sidebar: #10131e;
-  --color-signal-panel: #151925;
-  --color-signal-hero: #171829;
+  --font-display: "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-body: "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Noto Sans Devanagari", ui-monospace, monospace;
+  --color-signal-base: #070a14;
+  --color-signal-sidebar: #0c1120;
+  --color-signal-panel: #111626;
+  --color-signal-hero: #101d33;
   --color-signal-raised: #20263a;
   --color-signal-track: #303751;
   --color-signal-line: #333b50;
-  --color-signal-ink: #f6f4fb;
+  --color-signal-ink: #eceaf4;
   --color-signal-muted: #b5bfd2;
-  --color-signal-accent: #c8b9ff;
-  --color-signal-accent-hover: #e0d8ff;
-  --color-signal-action: #1c1636;
-  --color-signal-cyan: #abe8ec;
-  --color-signal-blue: #aebdff;
-  --color-signal-amber: #f4d098;
-  --color-signal-rose: #ffabbc;
+  --color-signal-accent: #53d8fb;
+  --color-signal-accent-hover: #a1ecff;
+  --color-signal-action: #071823;
+  --color-signal-cyan: #a99bff;
+  --color-signal-blue: #9abaff;
+  --color-signal-amber: #ffb347;
+  --color-signal-rose: #ff9090;
+  --color-signal-brass: #d4a35a;
   --color-signal-danger: #922f49;
   --color-signal-danger-hover: #aa3f5a;
+}
+
+@utility ledger-day {
+  color-scheme: light;
+  --color-signal-base: #f5f1e8;
+  --color-signal-sidebar: #faf7ef;
+  --color-signal-panel: #fffdf8;
+  --color-signal-hero: #e3f0f4;
+  --color-signal-raised: #eae5da;
+  --color-signal-track: #d5e0e5;
+  --color-signal-line: #c6beb0;
+  --color-signal-ink: #171a26;
+  --color-signal-muted: #4c5160;
+  --color-signal-accent: #00647f;
+  --color-signal-accent-hover: #004e66;
+  --color-signal-action: #fffdf8;
+  --color-signal-cyan: #4f3fb0;
+  --color-signal-blue: #34569b;
+  --color-signal-amber: #8a4b00;
+  --color-signal-rose: #b3261e;
+  --color-signal-brass: #805300;
+  & .ledger-skin { color-scheme: light; }
+}
+
+@keyframes ledger-arrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @layer base {
@@ -59,6 +87,9 @@
   }
 
   button:not(:disabled) { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
 }
 
 .rta-privacy-active .tabular-nums {
@@ -145,4 +176,3 @@
     background: #f4f4f5 !important;
   }
 }
-

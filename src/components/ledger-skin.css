@@ -29,7 +29,8 @@
   & [class~="hover:text-slate-900"]:hover { color: var(--color-signal-ink); }
   & :is([class~="focus:border-[#0f5132]"], [class~="focus:ring-[#0f5132]/15"]):focus { border-color: var(--color-signal-accent); --tw-ring-color: var(--color-signal-accent); }
   & :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--color-signal-accent); outline-offset: 2px; }
-  & :is(button, input:not([type="checkbox"], [type="radio"]), select) { min-height: 2.75rem; }
+  & :is(button, input:not([type="checkbox"], [type="radio"]), select) { min-height: 3rem; }
   & :is(button, input, select, textarea, label, td, th, p).text-xs { font-size: .875rem; line-height: 1.45; }
   & [class~="text-[11px]"] { font-size: .875rem; line-height: 1.45; }
+  & :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 1rem; }
 }

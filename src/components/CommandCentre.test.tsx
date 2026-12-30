@@ -5,9 +5,18 @@ import { computeBalances, formatINR } from '../ledger/engine';
 import { createInitialLedgerState } from '../ledger/seed';
 import type { LedgerState } from '../ledger/types';
 import { CommandCentre } from './CommandCentre';
+import { LedgerPond } from './LedgerPond';
 import { PartiesView } from './PartiesView';
 
 const noop = () => undefined;
+
+test('the liquidity pond labels an overdrawn account and retains its exact amount', () => {
+  const balances = computeBalances(createInitialLedgerState());
+  const page = renderToStaticMarkup(<LedgerPond balances={{ ...balances, axis: -234.5 }} onParties={noop} />);
+  assert.match(page, /Negative balance/);
+  assert.ok(page.includes(formatINR(-234.5)));
+  assert.match(page, /Water levels compare posted balances/);
+});
 
 function renderLedger(state: LedgerState) {
   return renderToStaticMarkup(<CommandCentre state={state} balances={computeBalances(state)} openEntry={noop} openReports={noop} openParties={noop} openMemos={noop} openRules={noop} />);

@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { formatINR } from '../ledger/engine';
 import { getSyncFreshness } from '../ledger/extras';
 import type { LedgerBalances, LedgerState } from '../ledger/types';
 import { Mark, type MarkName } from './Mark';
+import { LedgerPond } from './LedgerPond';
 
 export const panel = 'rounded-2xl border border-signal-line bg-signal-panel';
 export const subtleButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-signal-line px-3.5 text-sm font-semibold whitespace-nowrap text-signal-ink hover:bg-signal-raised [&>svg]:shrink-0';
@@ -62,13 +62,6 @@ type Props = {
 };
 
 export function CommandCentre({ state, balances: b, linkedSheetTitle, lastSyncedAt, openEntry, openReports, openParties, openMemos, openRules }: Props) {
-  const [activeAccount, setActiveAccount] = useState<number | null>(null);
-  const accounts = [
-    { label: 'Cash in hand', value: b.cash, fill: 'bg-signal-accent' },
-    { label: 'Axis Bank', value: b.axis, fill: 'bg-signal-cyan' },
-    { label: 'UCO Bank', value: b.uco, fill: 'bg-signal-blue' },
-  ];
-  const capacity = Math.max(1, ...accounts.map(a => Math.abs(a.value)));
   const metrics: { label: string; value: number; note: string; icon: MarkName; colour: string; action: () => void }[] = [
     { label: 'Liquid funds', value: b.totalLiquid, note: 'Cash and bank accounts', icon: 'cash', colour: 'text-signal-cyan', action: openReports },
     { label: 'Receivables', value: b.debtorsPrincipal, note: 'Principal owed to you', icon: 'incoming', colour: 'text-signal-blue', action: openParties },
@@ -124,20 +117,10 @@ export function CommandCentre({ state, balances: b, linkedSheetTitle, lastSynced
       <div className={`${panel} grid min-w-0 divide-y divide-signal-line lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0`}>
         <section aria-labelledby="liquidity-title" className="min-w-0 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div><h2 id="liquidity-title" className="text-xl font-semibold text-signal-ink">Liquidity by account</h2><p className="mt-1 text-sm text-signal-muted">Local ledger · Current balances in INR</p></div>
+            <div><h2 id="liquidity-title" className="text-xl font-semibold text-signal-ink">Liquidity pond</h2><p className="mt-1 text-sm text-signal-muted">Posted cash and bank balances · INR</p></div>
             <button type="button" onClick={openReports} className={subtleButton}>Open reports <Mark name="diagonal" className="size-4" /></button>
           </div>
-          <div className="mt-4 grid gap-1">
-            {accounts.map((account, i) => (
-              <button key={account.label} type="button" aria-pressed={activeAccount === i} onClick={() => setActiveAccount(activeAccount === i ? null : i)} className="w-full rounded-lg px-2 py-2 text-left hover:bg-signal-raised aria-pressed:bg-signal-raised">
-                <span className="flex flex-wrap items-center justify-between gap-x-2 text-sm"><span className="text-signal-muted">{account.label}</span><span className="font-mono tabular-nums font-medium text-signal-ink">{formatINR(account.value)}</span></span>
-                <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-signal-track" aria-hidden="true"><span className={`block h-full rounded-full ${account.fill}`} style={{ width: `${Math.abs(account.value) / capacity * 100}%` }} /></span>
-              </button>
-            ))}
-          </div>
-          <p aria-live="polite" className="mt-3 border-t border-signal-line pt-3 text-sm leading-5 text-signal-muted">
-            {activeAccount === null ? 'Bar length shows balance magnitude. Select an account for details.' : `${accounts[activeAccount].label}: ${formatINR(accounts[activeAccount].value)}${accounts[activeAccount].value < 0 ? ' (negative balance)' : ''}.`}
-          </p>
+          <LedgerPond balances={b} onParties={openParties} />
         </section>
 
         <section aria-labelledby="queue-title" className="min-w-0 p-5 sm:p-6">

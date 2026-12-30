@@ -61,6 +61,8 @@ const EXAMPLE_PROMPTS: Array<{ label: string; prompt: string }> = [
   { label: 'Axis Close 1000', prompt: 'Axis close 1000' },
 ];
 
+const SHORTCUTS = [...EDITABLE_MODES.map(mode => ({ code: mode.value, label: mode.label.split(' — ')[1] })), { code: 'C', label: 'Correction' }];
+
 export function EntryView({
   state,
   onStateChange,
@@ -76,6 +78,10 @@ export function EntryView({
   const [parseEngine, setParseEngine] = useState<'shorthand' | 'gemini' | 'promoted' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const promptInput = useRef<HTMLTextAreaElement>(null);
+  const netDialog = useRef<HTMLDialogElement>(null);
+  const netCancel = useRef<HTMLButtonElement>(null);
+  const submittedDraft = useRef<VoucherDraft | null>(null);
   const [editing, setEditing] = useState(false);
   const [ackNet, setAckNet] = useState(false);
   const [ackNeg, setAckNeg] = useState(false);
@@ -399,13 +405,15 @@ export function EntryView({
   };
 
   const handleConfirmPost = () => {
-    if (!draft) return;
+    if (!draft || submittedDraft.current === draft || !preview?.valid || (preview.requiresNetAck && !ackNet) || (preview.requiresNegativeAck && !ackNeg)) return;
+    submittedDraft.current = draft;
     const result = postDraft(draft, state, {
       rawPrompt: prompt.trim() || draft.remark,
       acknowledgeNetDecrease: ackNet,
       acknowledgeNegativeBalance: ackNeg,
     });
     if (!result.ok) {
+      submittedDraft.current = null;
       setErrorMsg(result.error || 'Unable to post voucher.');
       return;
     }
@@ -421,42 +429,54 @@ export function EntryView({
     resetComposer();
   };
 
-  const recentVouchers = [...state.vouchers].reverse().slice(0, 8);
+  const recentVouchers = state.vouchers.slice(-3).reverse();
+  const recentParties = [...new Set(state.vouchers.slice().reverse().map(voucher => voucher.partyCode).filter(Boolean))]
+    .map(code => state.parties.find(party => party.partyCode === code))
+    .filter(party => party !== undefined)
+    .slice(0, 4);
+  const useShortcut = (value: string, prefix = false) => {
+    resetComposer();
+    setSuccessMsg(null);
+    setPrompt(previous => prefix ? `${value} ${previous.trim().replace(/^(?:IP|[RGPBIETXCH])(?:\s+|$)/i, '')}` : `${previous.trim()}${previous.trim() ? ' ' : ''}${value} `);
+    promptInput.current?.focus();
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Left column: fast entry composer */}
       <div className="lg:col-span-7 space-y-5">
-        <section className="bg-white border border-slate-200 rounded-xl p-5">
+        <section className="relative isolate overflow-hidden rounded-2xl border border-signal-line bg-linear-to-br from-signal-hero to-signal-panel p-4 sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">Fast Transaction Entry</h2>
-              <p className="text-sm text-slate-500 mt-0.5">
-                Type shorthand or natural language. Ambiguities ask one question at a time.
-              </p>
+              <p className="mb-1 text-sm font-semibold text-signal-brass">01 / Compose</p>
+              <h2 className="text-[clamp(1.5rem,4vw,2rem)] font-semibold tracking-tight text-signal-ink">What moved?</h2>
+              <p className="mt-1 text-base text-signal-muted">Write one line. Review the draft before anything posts.</p>
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
-              {state.controls.openingDate} · INR
-            </span>
+            <span className="rounded-full border border-signal-line px-3 py-1 font-mono text-sm text-signal-muted">INR</span>
           </div>
 
           <label htmlFor="entry-prompt" className="sr-only">
             Transaction prompt
           </label>
           <textarea
+            ref={promptInput}
             id="entry-prompt"
             rows={3}
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            onChange={(e) => { if (draft) resetComposer(); setSuccessMsg(null); setPrompt(e.target.value); }}
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                 e.preventDefault();
                 handleParseShorthand();
               }
             }}
-            placeholder='e.g. "29/12 R Amit 12000 C P10000 I2000" or "5000 Billu C"'
+            placeholder="e.g. R 2500 client cash"
             className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3.5 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0f5132] focus:outline-none focus:ring-2 focus:ring-[#0f5132]/15 font-mono"
           />
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Shorthand modes">
+            {SHORTCUTS.map(mode => <button type="button" key={mode.code} onClick={() => useShortcut(mode.code, true)} aria-label={`${mode.code}: ${mode.label}`} title={mode.label} className="min-h-12 min-w-12 rounded-xl border border-signal-line bg-signal-panel px-2 font-mono text-sm font-medium text-signal-accent hover:bg-signal-raised motion-safe:active:scale-95">{mode.code}</button>)}
+          </div>
+          {recentParties.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-signal-muted">Recent parties</span>{recentParties.map(party => <button type="button" key={party.partyCode} onClick={() => useShortcut(party.mnemonic || party.partyCode)} className="min-h-12 rounded-lg border border-signal-line px-3 hover:bg-signal-raised">{party.canonicalName}</button>)}</div>}
 
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <button
@@ -473,7 +493,7 @@ export function EntryView({
               onClick={() => void handleParseGemini([])}
               disabled={loadingGemini}
               className="inline-flex items-center justify-center gap-2 min-h-[44px] px-3 sm:px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title={geminiAvailable ? 'Parse with server-side Gemini API' : 'Gemini key not configured in Secrets'}
+              title={geminiAvailable ? 'Parse with server-side Gemini API' : 'Gemini is not configured; shorthand is available'}
             >
               <Sparkles className="w-4 h-4 shrink-0 text-[#0f5132]" />
               {loadingGemini ? 'Parsing...' : 'Parse (Gemini)'}
@@ -632,18 +652,20 @@ export function EntryView({
         )}
 
         {successMsg && (
-          <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 flex items-start gap-2.5">
-            <Check className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700" />
-            <span>{successMsg}</span>
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-signal-cyan/50 bg-signal-panel px-4 py-3 text-sm text-signal-ink motion-safe:animate-[ledger-arrive_240ms_ease-out]">
+            <Check className="size-5 shrink-0 text-signal-cyan" />
+            <span className="min-w-0 flex-1">{successMsg}</span>
+            <button type="button" className="min-h-12 rounded-lg px-3 font-semibold text-signal-accent hover:bg-signal-raised" onClick={() => { setSuccessMsg(null); promptInput.current?.focus(); }}>Next entry</button>
           </div>
         )}
 
         {/* Single-question clarification card */}
         {question && draft && (
-          <section className="bg-white border border-amber-300 rounded-xl p-5" aria-live="polite">
+          <section className="rounded-xl border border-dashed border-signal-amber bg-signal-panel p-5 motion-safe:animate-[ledger-arrive_240ms_ease-out]" aria-live="polite">
             <div className="text-xs font-medium text-amber-800 mb-1">
-              Clarification required · One question at a time
+              Clarification required · No balance effect
             </div>
+            <button type="button" onClick={() => { resetComposer(); promptInput.current?.focus(); }} className="mt-2 min-h-12 rounded-lg px-3 text-sm text-signal-muted hover:bg-signal-raised">Cancel</button>
             <h3 className="text-base font-semibold text-slate-900 mb-4">{question.text}</h3>
             <div className="space-y-2">
               {question.options.map((opt, idx) => (
@@ -670,11 +692,11 @@ export function EntryView({
 
         {/* Compact double-entry preview card */}
         {draft && !question && preview && (
-          <section className="bg-white border border-slate-300 rounded-xl p-5">
+          <section className="rounded-2xl border border-dashed border-signal-line bg-signal-panel p-5 motion-safe:animate-[ledger-arrive_320ms_ease-out]">
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-slate-200">
               <div>
                 <h3 className="text-base font-semibold text-slate-900">
-                  Draft Preview — Mode {draft.mode}
+                  Draft preview · {draft.mode}
                 </h3>
                 <div className="text-xs text-slate-500 mt-0.5 font-mono">
                   {draft.date}
@@ -693,6 +715,7 @@ export function EntryView({
                     : 'Parsed by Shorthand'}
               </span>
             </div>
+            <p className="mt-3 text-sm font-semibold text-signal-brass">No balance effect</p>
 
             {/* Editable Draft Fields & Remark */}
             <div className="mt-3">
@@ -1090,17 +1113,7 @@ export function EntryView({
                 {preview.warnings.map((w, i) => (
                   <p key={i}>{w}</p>
                 ))}
-                {preview.requiresNetAck && (
-                  <label className="flex items-start gap-2.5 pt-1 font-medium cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={ackNet}
-                      onChange={(e) => setAckNet(e.target.checked)}
-                      className="mt-1 w-4 h-4 accent-[#0f5132]"
-                    />
-                    <span>I confirm this net-position decrease of {formatINR(Math.abs(preview.netChange))}.</span>
-                  </label>
-                )}
+                {preview.requiresNetAck && <button type="button" onClick={() => { netDialog.current?.showModal(); netCancel.current?.focus(); }} className="min-h-12 rounded-lg border border-signal-line px-3 font-semibold hover:bg-signal-raised">{ackNet ? 'Decrease acknowledged · review' : 'Review net-position decrease'}</button>}
                 {preview.requiresNegativeAck && (
                   <label className="flex items-start gap-2.5 pt-1 font-medium cursor-pointer">
                     <input
@@ -1115,7 +1128,7 @@ export function EntryView({
               </div>
             )}
 
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 mt-5 flex flex-wrap items-center gap-2.5 border-t border-signal-line bg-signal-panel py-3 md:bottom-0">
               <button
                 type="button"
                 onClick={handleConfirmPost}
@@ -1143,6 +1156,19 @@ export function EntryView({
                 CANCEL
               </button>
             </div>
+            <dialog ref={netDialog} aria-labelledby="net-warning-title" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-signal-amber bg-signal-panel p-5 text-signal-ink backdrop:bg-black/70">
+              <h3 id="net-warning-title" className="text-xl font-bold">Net position will decrease</h3>
+              <p className="mt-2 font-semibold tabular-nums text-signal-amber">{formatINR(Math.abs(preview.netChange))} decrease</p>
+              <dl className="my-4 grid grid-cols-2 gap-3 text-sm">
+                <div><dt className="text-signal-muted">Before</dt><dd className="font-semibold tabular-nums">{formatINR(preview.netInclBefore)}</dd></div>
+                <div><dt className="text-signal-muted">After posting</dt><dd className="font-semibold tabular-nums">{formatINR(preview.netInclAfter)}</dd></div>
+              </dl>
+              <p className="text-sm text-signal-muted">{draft.netPositionWarning || preview.warnings[0] || 'The proposed voucher decreases the net position.'}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button ref={netCancel} type="button" onClick={() => netDialog.current?.close()} className="min-h-12 rounded-lg border border-signal-line px-3">Back</button>
+                <button type="button" onClick={() => { setAckNet(true); netDialog.current?.close(); }} className="min-h-12 rounded-lg bg-signal-accent px-3 font-semibold text-signal-action">Acknowledge decrease</button>
+              </div>
+            </dialog>
           </section>
         )}
       </div>
@@ -1187,7 +1213,7 @@ export function EntryView({
           </div>
           <div className="mt-3 text-xs text-slate-500">
             {balances.tbdInterestParties.length > 0
-              ? `${balances.tbdInterestParties.join(', ')} interest: TBD (₹0 confirmed)`
+              ? `${balances.tbdInterestParties.join(', ')} interest: TBD (unresolved)`
               : 'All pending interest confirmed'}
             {' · Memos excluded: '}
             {formatINR(

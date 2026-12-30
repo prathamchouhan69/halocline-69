@@ -7,10 +7,9 @@ export const WEB_AND_DOCS: VaultFile[] = [
     category: 'Web App (.html)',
     summary: 'Mobile-first Google Apps Script Web App shell with prompt box, 1-Q options, preview, close, parties, and dashboard.',
     code: `<!DOCTYPE html>
-<html>
+<html lang="en-GB">
 <head>
   <base target="_top">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <?!= include('Styles'); ?>
 </head>
 <body>
@@ -20,35 +19,46 @@ export const WEB_AND_DOCS: VaultFile[] = [
   </header>
 
   <main id="app">
+    <div id="entryMsg" class="msg" role="status" aria-live="polite">Loading ledger…</div>
     <section id="tab-entry" class="tab active">
-      <label class="label" for="promptBox">Fast Entry Prompt</label>
-      <textarea id="promptBox" rows="3" placeholder="e.g. 29/12 R Amit 12000 C P10000 I2000"></textarea>
-      <button class="btn primary" onclick="parseEntry()">Parse Entry</button>
-      <div id="questionCard" class="card hidden"></div>
-      <div id="previewCard" class="card hidden"></div>
-      <div id="entryMsg" class="msg hidden"></div>
-      <h2>Recent Vouchers</h2>
+      <div class="card composer">
+        <p class="index-label">01 / Compose</p>
+        <h2>What moved?</h2>
+        <label class="label" for="promptBox">Write one line. Review before posting.</label>
+        <textarea id="promptBox" rows="3" placeholder="e.g. R 2500 client cash" oninput="cancelDraft()"></textarea>
+        <div id="modeKeys" class="chips" aria-label="Shorthand modes"></div>
+        <button id="parseButton" class="btn primary" onclick="parseEntry()">Parse entry</button>
+      </div>
+      <div id="questionCard" class="card draft hidden" aria-live="polite"></div>
+      <div id="previewCard" class="card draft hidden" aria-live="polite"></div>
+      <h2>Recent vouchers</h2>
       <div id="recentList" class="list"></div>
     </section>
 
     <section id="tab-dashboard" class="tab">
+      <h2>Liquidity pond</h2>
+      <div id="pond" class="pond" aria-label="Cash and bank balances"></div>
+      <h2>Ledger position</h2>
       <div id="kpiGrid" class="kpi-grid"></div>
     </section>
 
     <section id="tab-parties" class="tab">
-      <input id="partySearch" type="search" placeholder="Search parties..." oninput="renderParties()">
+      <label class="label" for="partySearch">Search parties</label>
+      <input id="partySearch" type="search" placeholder="Name or code" oninput="renderParties()">
       <div id="partyList" class="list"></div>
     </section>
 
     <section id="tab-close" class="tab">
       <div class="card">
         <h2>Daily Close</h2>
+        <label class="label" for="closeAcct">Account</label>
         <select id="closeAcct">
           <option value="CASH">Cash</option>
           <option value="AXIS">Axis</option>
           <option value="UCO">UCO</option>
         </select>
-        <input id="closeActual" type="number" step="0.01" placeholder="Actual closing count (INR)">
+        <label class="label" for="closeActual">Actual closing count (INR)</label>
+        <input id="closeActual" type="number" step="0.01">
         <button class="btn primary" onclick="runClose()">Check Close</button>
       </div>
       <h2>Pending Transfers</h2>
@@ -56,13 +66,29 @@ export const WEB_AND_DOCS: VaultFile[] = [
       <h2>Unreconciled</h2>
       <div id="unrecList" class="list"></div>
     </section>
+    <section id="tab-more" class="tab">
+      <div class="card">
+        <h2>Ledger settings</h2>
+        <p id="refreshedAt" class="label">Waiting for ledger data</p>
+        <button class="btn" onclick="loadBootstrap()">Refresh ledger</button>
+        <button id="themeButton" class="btn" onclick="toggleDay()" aria-pressed="false">Day mode</button>
+        <p class="label">On a supported browser, use Add to Home Screen to create a shortcut. Posting requires a connection.</p>
+      </div>
+    </section>
   </main>
 
-  <nav class="bottomnav">
-    <button class="active" onclick="showTab('entry', this)">Entry</button>
+  <dialog id="netDialog" aria-labelledby="netTitle">
+    <h2 id="netTitle">Net position will decrease</h2>
+    <p id="netDetails"></p>
+    <button class="btn" onclick="document.getElementById('netDialog').close()">Back</button>
+    <button class="btn primary" onclick="acknowledgeNet()">Acknowledge decrease</button>
+  </dialog>
+  <nav class="bottomnav" aria-label="Ledger navigation">
+    <button class="active" aria-current="page" onclick="showTab('entry', this)">Entry</button>
     <button onclick="showTab('dashboard', this)">Dashboard</button>
     <button onclick="showTab('parties', this)">Parties</button>
     <button onclick="showTab('close', this)">Close</button>
+    <button onclick="showTab('more', this)">More</button>
   </nav>
 
   <?!= include('AppScript'); ?>
@@ -74,32 +100,54 @@ export const WEB_AND_DOCS: VaultFile[] = [
     id: 'styles-html',
     filename: 'Styles.html',
     category: 'Web App (.html)',
-    summary: 'Clean mobile-first stylesheet sized for thumb navigation and outdoor daylight contrast.',
+    summary: 'Living Pond palette, account levels, safe-area navigation and reduced-motion styles.',
     code: `<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono&family=Noto+Sans+Devanagari&family=Space+Grotesk:wght@500..700&display=swap');
+  :root { color-scheme: dark; --abyss:#070a14; --shell:#111626; --ink:#eceaf4; --muted:#b5bfd2; --lumen:#53d8fb; --on-action:#071823; --iris:#a99bff; --brass:#d4a35a; --line:#394359; --warn:#ffb347; --error:#ff9090; }
+  :root.day { color-scheme: light; --abyss:#f5f1e8; --shell:#fffdf8; --ink:#171a26; --muted:#4c5160; --lumen:#00647f; --on-action:#fffdf8; --iris:#4f3fb0; --brass:#805300; --line:#bdb4a6; --warn:#8a4b00; --error:#b3261e; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f6f7f9; color: #0f172a; padding-bottom: 72px; }
-  .topbar { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #fff; border-bottom: 1px solid #e2e8f0; z-index: 20; }
-  .topbar h1 { margin: 0; font-size: 16px; }
-  .mono { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-  main { padding: 16px; max-width: 720px; margin: 0 auto; }
+  body { margin:0; font:16px/1.55 Inter,'Noto Sans Devanagari',system-ui,sans-serif; background:var(--abyss); color:var(--ink); padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
+  .topbar { position:sticky; top:0; display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; padding:calc(12px + env(safe-area-inset-top)) 16px 12px; background:var(--shell); border-bottom:1px solid var(--line); z-index:20; }
+  h1,h2,h3 { font-family:'Space Grotesk','Noto Sans Devanagari',system-ui,sans-serif; line-height:1.2; }
+  .topbar h1 { margin:0; font-size:18px; }
+  h2 { font-size:24px; margin:0 0 12px; }
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  main { padding:16px; max-width:760px; margin:0 auto; }
   .tab { display: none; }
   .tab.active { display: block; }
-  .label { display: block; font-size: 13px; color: #475569; margin-bottom: 6px; font-weight: 600; }
-  textarea, input, select { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; margin-bottom: 10px; }
-  .btn { width: 100%; min-height: 46px; border-radius: 10px; font-size: 15px; font-weight: 600; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
-  .btn.primary { background: #0f5132; color: #fff; border-color: #0f5132; }
-  .btn.danger { background: #b91c1c; color: #fff; border-color: #b91c1c; }
-  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin: 12px 0; }
+  .label, .index-label { display:block; font-size:14px; color:var(--muted); margin:0 0 7px; }
+  .index-label { color:var(--brass); font-weight:700; }
+  textarea, input:not([type=checkbox]), select { width:100%; min-height:48px; padding:12px; font:inherit; border:1px solid var(--line); border-radius:12px; background:var(--abyss); color:var(--ink); margin-bottom:10px; }
+  textarea { resize:vertical; }
+  .btn, .chips button { min-height:48px; border-radius:12px; font:600 15px Inter,system-ui,sans-serif; border:1px solid var(--line); background:var(--shell); color:var(--ink); cursor:pointer; }
+  .btn { width:100%; margin-top:6px; padding:9px 12px; }
+  .btn.primary { background:var(--lumen); color:var(--on-action); border-color:var(--lumen); }
+  button:disabled { opacity:.65; cursor:not-allowed; }
+  :focus-visible { outline:2px solid var(--lumen); outline-offset:3px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px; }
+  .chips button { min-width:48px; color:var(--lumen); }
+  .card, dialog { background:var(--shell); color:var(--ink); border:1px solid var(--line); border-radius:16px; padding:16px; margin:12px 0; }
+  .composer { background:linear-gradient(145deg,color-mix(in srgb,var(--lumen) 9%,var(--shell)),var(--shell)); }
+  .draft { border-style:dashed; animation:arrive 240ms ease-out; }
+  .warning { color:var(--warn); }
+  .error { color:var(--error); }
+  dialog { margin:auto; width:min(410px, calc(100% - 32px)); }
+  dialog::backdrop { background:#0009; }
   .hidden { display: none; }
-  .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
-  .kpi small { color: #64748b; display: block; font-size: 12px; }
+  .kpi-grid, .pond { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr)); gap:8px; margin-bottom:18px; }
+  .kpi, .pool { min-width:0; background:var(--shell); border:1px solid var(--line); border-radius:13px; padding:12px; }
+  .kpi small, .pool small { color:var(--muted); display:block; font-size:14px; }
+  .basin { height:54px; border:1px solid var(--line); border-radius:14px; display:flex; align-items:end; overflow:hidden; margin-bottom:8px; }
+  .basin b { width:100%; background:color-mix(in srgb,var(--lumen) 39%,var(--shell)); border-top:2px solid var(--lumen); }
+  .basin.negative { background:repeating-linear-gradient(125deg,transparent 0 5px,var(--error) 5px 6px,transparent 6px 10px); }
   .kpi strong { font-size: 17px; }
-  .list .row { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 12px; display: flex; justify-content: space-between; gap: 8px; }
-  .bottomnav { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-top: 1px solid #e2e8f0; height: 60px; }
-  .bottomnav button { border: 0; background: none; font-size: 13px; color: #64748b; font-weight: 600; }
-  .bottomnav button.active { color: #0f5132; }
-  .msg { padding: 10px 12px; border-radius: 8px; margin-top: 10px; background: #ecfdf5; color: #065f46; font-size: 14px; }
+  .row { background:var(--shell); border-bottom:1px solid var(--line); padding:12px 4px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; overflow-wrap:anywhere; }
+  .bottomnav { position:fixed; bottom:0; inset-inline:0; display:grid; grid-template-columns:repeat(5,1fr); background:var(--shell); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  .bottomnav button { min-height:60px; border:0; background:none; font:600 14px Inter,system-ui,sans-serif; color:var(--muted); }
+  .bottomnav button.active { color:var(--lumen); box-shadow:inset 0 2px var(--lumen); }
+  .msg { padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:12px; color:var(--iris); font-size:14px; }
+  @keyframes arrive { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 `,
   },
@@ -112,27 +160,72 @@ export const WEB_AND_DOCS: VaultFile[] = [
   let BOOT = null;
   let CURRENT_DRAFT = null;
   let QA_HISTORY = [];
+  let FLOW = 0;
+  let POSTING = false;
+  let NET_ACK = false;
+  let NEEDS_NEGATIVE_ACK = false;
+  let CLOSE_BUSY = false;
 
-  function inr(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
+  const $ = id => document.getElementById(id);
+  const currency = new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', minimumFractionDigits:0, maximumFractionDigits:2 });
+  function inr(n) { return typeof n === 'number' && Number.isFinite(n) ? currency.format(n) : '—'; }
+  function text(value) {
+    const span = document.createElement('span');
+    span.textContent = value == null ? '' : String(value);
+    return span.innerHTML;
+  }
+
+  function toggleDay() {
+    const active = document.documentElement.classList.toggle('day');
+    $('themeButton').setAttribute('aria-pressed', String(active));
+    try { localStorage.setItem('rta-pond-theme', active ? 'day' : 'night'); } catch (_) {}
+  }
+
+  ['R','G','P','B','I','IP','E','T','X','C','H'].forEach(mode => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = mode;
+    button.onclick = () => {
+      if (POSTING) return;
+      cancelDraft();
+      const prompt = $('promptBox');
+      prompt.value = mode + ' ' + prompt.value.trim();
+      prompt.focus();
+    };
+    $('modeKeys').appendChild(button);
+  });
+  try { if (localStorage.getItem('rta-pond-theme') === 'day') toggleDay(); } catch (_) {}
 
   function showTab(name, btn) {
     document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
     document.getElementById('tab-' + name).classList.add('active');
-    document.querySelectorAll('.bottomnav button').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.bottomnav button').forEach(b => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
+    if (btn) { btn.classList.add('active'); btn.setAttribute('aria-current','page'); }
+    window.scrollTo(0, 0);
   }
 
-  function loadBootstrap() {
+  function loadBootstrap(postedNotice) {
     google.script.run.withSuccessHandler(data => {
       BOOT = data;
       renderAll();
-    }).apiGetBootstrap();
+      if (typeof postedNotice === 'string') msg(postedNotice);
+      else $('entryMsg').classList.add('hidden');
+    }).withFailureHandler(() => msg(typeof postedNotice === 'string' ? postedNotice + ' Could not refresh balances.' : 'Could not refresh the ledger. Open More to retry.')).apiGetBootstrap();
   }
 
   function renderAll() {
     if (!BOOT) return;
     const d = BOOT.dashboard;
     document.getElementById('hdrNet').textContent = inr(d.netInclConfirmedInterest);
+    $('refreshedAt').textContent = d.refreshedAt ? 'Last refresh: ' + new Date(d.refreshedAt).toLocaleString('en-IN', {timeZone:'Asia/Kolkata'}) + ' IST' : 'Refresh time unavailable';
+    const pools = [['Cash',d.cash],['Axis',d.axis],['UCO',d.uco]];
+    const max = Math.max(1, ...pools.map(pool => pool[1] || 0));
+    $('pond').innerHTML = pools.map(pool =>
+      '<div class="pool"><div aria-hidden="true" class="basin' + (pool[1] < 0 ? ' negative' : '') + '">' +
+      (pool[1] > 0 ? '<b style="height:' + (pool[1] / max * 100) + '%"></b>' : '') +
+      '</div><small>' + pool[0] + '</small><strong class="mono">' + inr(pool[1]) + '</strong>' +
+      (pool[1] < 0 ? '<small class="error">Negative balance</small>' : '') + '</div>'
+    ).join('');
     document.getElementById('kpiGrid').innerHTML = [
       ['Debtors Principal', inr(d.debtorsPrincipal)],
       ['Creditors Principal', inr(d.creditorsPrincipal)],
@@ -144,18 +237,18 @@ export const WEB_AND_DOCS: VaultFile[] = [
       ['Net Incl. Interest', inr(d.netInclConfirmedInterest)],
       ['Pending Transfers', d.pendingTransfersCount],
       ['Unreconciled', d.unreconciledCount]
-    ].map(x => '<div class="kpi"><small>' + x[0] + '</small><strong class="mono">' + x[1] + '</strong></div>').join('');
+    ].map(x => '<div class="kpi"><small>' + x[0] + '</small><strong class="mono">' + text(x[1]) + '</strong></div>').join('');
 
     renderParties();
-    document.getElementById('recentList').innerHTML = (BOOT.recentVouchers || []).map(v =>
-      '<div class="row"><span><strong>' + v.voucherId + '</strong><br><small>' + v.remark + '</small></span><span class="mono">' + inr(v.totalAmount) + '</span></div>'
-    ).join('');
+    document.getElementById('recentList').innerHTML = (BOOT.recentVouchers || []).slice(0, 3).map(v =>
+      '<div class="row"><span><strong>' + text(v.voucherId) + '</strong><br><small>' + text(v.remark) + '</small></span><span class="mono">' + inr(v.totalAmount) + '</span></div>'
+    ).join('') || '<p class="label">No posted vouchers.</p>';
     document.getElementById('pendingList').innerHTML = (BOOT.pendingTransfers || []).map(p =>
-      '<div class="row"><span>' + p.transferId + ' · ' + p.beneficiary + ' (' + p.status + ')</span><span class="mono">' + inr(p.amount) + '</span></div>'
-    ).join('');
+      '<div class="row"><span>' + text(p.transferId) + ' · ' + text(p.beneficiary) + ' (' + text(p.status) + ')<br><small>No balance effect</small></span><span class="mono">' + inr(p.amount) + '</span></div>'
+    ).join('') || '<p class="label">No pending transfers.</p>';
     document.getElementById('unrecList').innerHTML = (BOOT.unreconciled || []).map(u =>
-      '<div class="row"><span>' + u.diffId + ' · ' + u.account + ' (' + u.status + ')</span><span class="mono">' + inr(u.difference) + '</span></div>'
-    ).join('');
+      '<div class="row"><span>' + text(u.diffId) + ' · ' + text(u.account) + ' (' + text(u.status) + ')</span><span class="mono">' + inr(u.difference) + '</span></div>'
+    ).join('') || '<p class="label">No unresolved differences.</p>';
   }
 
   function renderParties() {
@@ -163,85 +256,153 @@ export const WEB_AND_DOCS: VaultFile[] = [
     const q = (document.getElementById('partySearch').value || '').toLowerCase();
     const list = (BOOT.parties || []).filter(p => !q || p.canonicalName.toLowerCase().includes(q) || p.partyCode.toLowerCase().includes(q));
     document.getElementById('partyList').innerHTML = list.map(p =>
-      '<div class="row"><span><strong>' + p.canonicalName + '</strong><br><small>' + p.partyCode + ' · ' + p.status + (p.alert ? ' · ' + p.alert : '') + '</small></span><span class="mono">' + inr(p.principalReceivable - p.principalPayable) + '</span></div>'
-    ).join('');
+      '<div class="row"><span><strong>' + text(p.canonicalName) + '</strong><br><small>' + text(p.partyCode) + ' · ' + text(p.status) + '</small></span><span>Receivable ' + inr(p.principalReceivable) + '<br>Payable ' + inr(p.principalPayable) + (p.alert ? '<br>' + text(p.alert) : '') + '</span></div>'
+    ).join('') || '<p class="label">No matching parties.</p>';
   }
 
   function parseEntry() {
     const prompt = document.getElementById('promptBox').value.trim();
-    if (!prompt) return;
+    if (POSTING || $('parseButton').disabled) return;
+    if (!prompt) return msg('Enter a transaction prompt first.');
+    if (!navigator.onLine) return msg('Offline. You can type, but parsing and posting require a connection.');
+    const flow = ++FLOW;
+    $('parseButton').disabled = true;
+    $('parseButton').textContent = 'Parsing…';
+    $('questionCard').classList.add('hidden');
+    $('previewCard').classList.add('hidden');
     google.script.run.withSuccessHandler(res => {
+      if (flow !== FLOW) return;
+      $('parseButton').disabled = false;
+      $('parseButton').textContent = 'Parse entry';
       const qCard = document.getElementById('questionCard');
       const pCard = document.getElementById('previewCard');
       qCard.classList.add('hidden'); pCard.classList.add('hidden');
       if (res.status === 'needs_clarification' && res.question) {
         CURRENT_DRAFT = res.draft;
         qCard.classList.remove('hidden');
-        qCard.innerHTML = '<p><strong>' + res.question.text + '</strong></p>' +
+        qCard.innerHTML = '<p class="index-label">One question · No balance effect</p><p><strong>' + text(res.question.text) + '</strong></p>' +
           res.question.options.map((opt, idx) =>
-            '<button class="btn ' + (idx === 0 ? 'primary' : '') + '" style="margin-top:6px" onclick="answerQ(' + idx + ')">' + opt + '</button>'
-          ).join('');
+            '<button class="btn ' + (idx === 0 ? 'primary' : '') + '" onclick="answerQ(' + idx + ')">' + text(opt) + (idx === 0 ? ' · Recommended' : '') + '</button>'
+          ).join('') + '<button class="btn" onclick="cancelDraft()">Cancel</button>';
         window._LAST_Q = res.question;
       } else if (res.status === 'complete' || res.status === 'pending_transfer') {
-        CURRENT_DRAFT = res.draft;
-        showPreview(res.draft);
+        CURRENT_DRAFT = { ...res.draft, draftId: res.draft.draftId || (globalThis.crypto?.randomUUID?.() || 'D-' + Date.now()) };
+        showPreview(CURRENT_DRAFT, flow);
       } else {
         msg((res.error && res.error.message) || 'Could not parse prompt.');
       }
+    }).withFailureHandler(() => {
+      if (flow !== FLOW) return;
+      $('parseButton').disabled = false;
+      $('parseButton').textContent = 'Parse entry';
+      msg('Could not reach the parser. Your prompt is unchanged; try again.');
     }).apiParsePrompt(prompt, QA_HISTORY);
   }
 
   function answerQ(idx) {
     const q = window._LAST_Q;
-    if (!q) return;
+    if (!q || POSTING || $('parseButton').disabled) return;
+    if (/^cancel$/i.test(q.options[idx])) return cancelDraft();
     QA_HISTORY.push({ field: q.field, question: q.text, answer: q.options[idx] });
     parseEntry();
   }
 
-  function showPreview(draft) {
+  function showPreview(draft, flow) {
     google.script.run.withSuccessHandler(prev => {
+      if (flow !== FLOW) return;
       const pCard = document.getElementById('previewCard');
       pCard.classList.remove('hidden');
       const lines = (prev.lines || []).map(l =>
-        '<div class="row"><span>' + l.accountName + '</span><span class="mono">DR ' + inr(l.debit) + ' / CR ' + inr(l.credit) + '</span></div>'
+        '<div class="row"><span>' + text(l.accountName) + '</span><span class="mono">Debit ' + inr(l.debit) + ' · Credit ' + inr(l.credit) + '</span></div>'
       ).join('');
-      const warn = (prev.warnings || []).map(w => '<p style="color:#b45309">' + w + '</p>').join('');
-      const ack = (prev.requiresNetAck || prev.requiresNegativeAck)
-        ? '<label><input id="ackBox" type="checkbox"> I confirm this warning</label>' : '';
-      pCard.innerHTML = '<h3>Draft Preview (' + draft.mode + ')</h3>' + lines + warn + ack +
-        '<button class="btn primary" style="margin-top:10px" onclick="confirmPost(' + Boolean(prev.requiresNetAck) + ',' + Boolean(prev.requiresNegativeAck) + ')">POST</button>' +
-        '<button class="btn" style="margin-top:6px" onclick="cancelDraft()">CANCEL</button>';
-    }).apiPreviewDraft(draft);
+      const warn = (prev.warnings || []).map(w => '<p class="warning">' + text(w) + '</p>').join('');
+      const errors = (prev.errors || []).map(w => '<p class="error">' + text(w) + '</p>').join('');
+      const ack = prev.requiresNegativeAck ? '<label><input id="ackBox" type="checkbox"> I acknowledge the negative account balance</label>' : '';
+      NET_ACK = !prev.requiresNetAck;
+      NEEDS_NEGATIVE_ACK = !!prev.requiresNegativeAck;
+      $('netDetails').textContent = inr(Math.abs(prev.netChange)) + ' decrease. Before: ' + inr(prev.before?.netInclConfirmedInterest) +
+        '. After: ' + inr(prev.after?.netInclConfirmedInterest) + '. ' + ((prev.warnings || [])[0] || '');
+      pCard.innerHTML = '<p class="index-label">02 / Review · No balance effect</p><h3>Draft preview (' + text(draft.mode) + ')</h3><p>' +
+        text(draft.date) + ' · ' + text(draft.partyName || draft.source || '') + '</p>' + lines + warn + errors +
+        (prev.requiresNetAck ? '<button id="reviewNet" class="btn" onclick="document.getElementById(&quot;netDialog&quot;).showModal()">Review net-position decrease</button>' : '') + ack +
+        '<label class="label" for="draftRemark">Remark</label><textarea id="draftRemark" rows="2">' + text(draft.remark) + '</textarea>' +
+        '<button id="postButton" class="btn primary" data-invalid="' + (!prev.valid) + '" ' + (!prev.valid || !NET_ACK ? 'disabled ' : '') + 'onclick="confirmPost()">' + (draft.mode === 'H' ? 'Save pending' : 'Post') + '</button>' +
+        '<button id="cancelButton" class="btn" onclick="cancelDraft()">Cancel</button>';
+    }).withFailureHandler(() => { if (flow === FLOW) msg('Could not load the preview. Parse again before posting.'); }).apiPreviewDraft(draft);
   }
 
-  function confirmPost(reqNet, reqNeg) {
-    const acked = document.getElementById('ackBox') ? document.getElementById('ackBox').checked : true;
+  function acknowledgeNet() {
+    NET_ACK = true;
+    $('netDialog').close();
+    if ($('postButton').dataset.invalid !== 'true') $('postButton').disabled = false;
+    $('reviewNet').textContent = 'Net decrease acknowledged';
+  }
+
+  function confirmPost() {
+    if (POSTING || !CURRENT_DRAFT || !NET_ACK || $('postButton').disabled) return;
+    if (!navigator.onLine) return msg('Offline. Your draft has not been posted.');
+    const negative = !NEEDS_NEGATIVE_ACK || $('ackBox')?.checked;
+    if (!negative) return msg('Acknowledge the negative account balance before posting.');
+    POSTING = true;
+    $('postButton').disabled = true;
+    $('postButton').textContent = 'Posting…';
+    $('cancelButton').disabled = true;
+    $('parseButton').disabled = true;
+    $('promptBox').readOnly = true;
+    const draft = { ...CURRENT_DRAFT, remark: $('draftRemark').value };
+    const unknown = () => {
+      msg('Status unknown: check recent vouchers or pending transfers before trying again.');
+      loadBootstrap('Status unknown: check recent vouchers or pending transfers before trying again.');
+    };
+    const timeout = setTimeout(unknown, 20000);
     google.script.run.withSuccessHandler(res => {
-      if (!res.ok) return msg(res.error || 'Post failed.');
-      msg('Posted ' + (res.voucherId || res.transferId));
+      clearTimeout(timeout);
+      POSTING = false;
+      $('promptBox').readOnly = false;
+      $('parseButton').disabled = false;
+      if (!res.ok) {
+        $('postButton').disabled = false;
+        $('cancelButton').disabled = false;
+        $('postButton').textContent = draft.mode === 'H' ? 'Save pending' : 'Post';
+        return msg(res.error || 'Posting was rejected.');
+      }
+      const receipt = res.transferId ? 'Saved pending transfer ' + res.transferId + ' · No balance effect' : 'Posted ' + res.voucherId;
       cancelDraft();
       document.getElementById('promptBox').value = '';
-      loadBootstrap();
-    }).apiPostDraft(CURRENT_DRAFT, document.getElementById('promptBox').value, {
-      acknowledgeNetDecrease: !reqNet || acked,
-      acknowledgeNegativeBalance: !reqNeg || acked
+      msg(receipt);
+      loadBootstrap(receipt);
+      $('promptBox').focus();
+    }).withFailureHandler(() => { clearTimeout(timeout); unknown(); }).apiPostDraft(draft, document.getElementById('promptBox').value, {
+      acknowledgeNetDecrease: NET_ACK,
+      acknowledgeNegativeBalance: negative
     });
   }
 
   function cancelDraft() {
+    if (POSTING) return;
+    FLOW++;
     CURRENT_DRAFT = null; QA_HISTORY = [];
+    window._LAST_Q = null;
+    $('parseButton').disabled = false;
+    $('parseButton').textContent = 'Parse entry';
     document.getElementById('questionCard').classList.add('hidden');
     document.getElementById('previewCard').classList.add('hidden');
   }
 
   function runClose() {
+    if (CLOSE_BUSY || !navigator.onLine) return msg('Close requires a connection.');
     const acct = document.getElementById('closeAcct').value;
-    const actual = Number(document.getElementById('closeActual').value);
-    const today = new Date().toISOString().slice(0, 10);
+    const value = $('closeActual').value.trim();
+    const actual = Number(value);
+    if (!value || !Number.isFinite(actual)) return msg('Enter the actual closing count.');
+    const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+    CLOSE_BUSY = true;
     google.script.run.withSuccessHandler(res => {
-      msg(res.account + ' close: ' + res.status + ' (diff ' + inr(res.difference) + ')');
-      loadBootstrap();
-    }).apiDailyClose(today, acct, actual);
+      CLOSE_BUSY = false;
+      const notice = res.account + ' close: ' + res.status + ' (difference ' + inr(res.difference) + ')';
+      msg(notice);
+      loadBootstrap(notice);
+    }).withFailureHandler(() => { CLOSE_BUSY = false; msg('Close status unknown. Refresh and check unreconciled items before retrying.'); }).apiDailyClose(today, acct, actual);
   }
 
   function msg(text) {
