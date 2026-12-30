@@ -3,9 +3,9 @@ import { formatINR } from '../ledger/engine';
 import type { LedgerBalances, LedgerState } from '../ledger/types';
 import { Mark, type MarkName } from './Mark';
 
-export const panel = 'rounded-xl border border-signal-line bg-signal-panel';
-export const subtleButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-signal-line px-3.5 text-sm font-semibold text-signal-ink hover:bg-signal-raised';
-export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-signal-accent px-4 text-sm font-bold text-signal-action hover:bg-signal-accent-hover';
+export const panel = 'rounded-2xl border border-signal-line bg-signal-panel';
+export const subtleButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-signal-line px-3.5 text-sm font-semibold whitespace-nowrap text-signal-ink hover:bg-signal-raised [&>svg]:shrink-0';
+export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-signal-accent px-4 text-sm font-bold whitespace-nowrap text-signal-action hover:bg-signal-accent-hover [&>svg]:shrink-0';
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const showDate = (date: string) => {
@@ -29,10 +29,10 @@ const orbits = Array.from({ length: 29 }, (_, index) => {
 
 function SignalField({ balanced }: { balanced: boolean }) {
   return (
-    <svg viewBox="0 0 440 280" aria-hidden="true" className="pointer-events-none absolute -right-23 -top-11 h-[340px] w-[540px] sm:-right-5 sm:-top-13 lg:right-1 lg:w-[570px]">
+    <svg viewBox="0 0 440 280" aria-hidden="true" className="pointer-events-none h-full w-full">
       <defs>
         <radialGradient id="orb-haze"><stop stopColor="#5446b7" stopOpacity=".35" /><stop offset="1" stopColor="#5446b7" stopOpacity="0" /></radialGradient>
-        <linearGradient id="orb-lines" x2="1" y2="1"><stop stopColor="#6353ff" /><stop offset=".49" stopColor="#b098ff" /><stop offset="1" stopColor="#596df0" /></linearGradient>
+        <linearGradient id="orb-lines" x2="100%" y2="100%"><stop stopColor="#7184d6" /><stop offset=".49" stopColor="var(--color-signal-accent)" /><stop offset="1" stopColor="var(--color-signal-cyan)" /></linearGradient>
         <pattern id="orb-grid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M23 0H0v23" fill="none" stroke="#a6a5ef" strokeOpacity=".12" /></pattern>
         <radialGradient id="orb-fade"><stop offset=".26" stopColor="white" /><stop offset="1" stopColor="black" /></radialGradient>
         <mask id="orb-grid-mask"><rect width="440" height="280" fill="url(#orb-fade)" /></mask>
@@ -67,7 +67,6 @@ export function CommandCentre({ state, balances: b, openEntry, openReports, open
   ];
   const capacity = Math.max(1, ...accounts.map(a => Math.abs(a.value)));
   const metrics: { label: string; value: number; note: string; icon: MarkName; colour: string; action: () => void }[] = [
-    { label: 'Net position', value: b.netInclConfirmedInterest, note: 'Including confirmed interest', icon: 'layers', colour: 'text-signal-accent', action: openReports },
     { label: 'Liquid funds', value: b.totalLiquid, note: 'Cash and bank accounts', icon: 'cash', colour: 'text-signal-cyan', action: openReports },
     { label: 'Receivables', value: b.debtorsPrincipal, note: 'Principal owed to you', icon: 'incoming', colour: 'text-signal-blue', action: openParties },
     { label: 'Payables', value: b.creditorsPrincipal, note: 'Principal owed by you', icon: 'outgoing', colour: 'text-signal-amber', action: openParties },
@@ -81,36 +80,46 @@ export function CommandCentre({ state, balances: b, openEntry, openReports, open
   const openingOnly = state.vouchers.length > 0 && state.vouchers.every(v => v.mode === 'OPENING');
 
   return (
-    <div className="space-y-5">
-      <section aria-labelledby="overview-title" className="relative isolate flex min-h-[245px] flex-col justify-center overflow-hidden rounded-2xl border border-signal-line bg-signal-hero px-5 py-7 sm:px-8">
-        <div className="absolute inset-y-0 right-0 -z-10 hidden w-[65%] sm:block"><SignalField balanced={b.isBalanced} /></div>
-        <div className="relative max-w-[430px]">
-          <div className="mb-4 flex items-center gap-2 font-mono text-xs font-semibold tracking-[.15em] text-signal-accent"><span className="h-1.5 w-1.5 rotate-45 bg-current" /> FINANCE / COMMAND CENTRE</div>
-          <h1 id="overview-title" className="font-display text-[2.7rem] leading-[.98] tracking-[-.045em] text-signal-ink sm:text-[3.45rem]">Financial <span className="italic text-signal-accent">overview.</span></h1>
-          <p className="mt-4 max-w-[350px] text-sm leading-6 text-signal-muted">See where your money sits, what’s due, and what needs your attention.</p>
-          <button type="button" onClick={openEntry} className={`${primaryButton} mt-5`}><Mark name="plus" className="size-[17px]" /> New entry</button>
+    <div className="space-y-5 lg:space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-signal-muted"><span className="size-1.5 rotate-45 bg-signal-accent" /> Finance workspace</p>
+          <h1 id="overview-title" className="font-display text-[clamp(2rem,5vw,3.55rem)] leading-[1.02] tracking-[-.045em]">Financial <span className="italic text-signal-accent">overview</span></h1>
         </div>
-        <button type="button" onClick={openReports} aria-label={`${b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}: open reports`} className={`${subtleButton} relative mt-3 self-start bg-signal-base sm:self-end lg:absolute lg:right-6 lg:bottom-5`}>
-          <Mark name={b.isBalanced ? 'check' : 'warning'} className={`size-4 ${b.isBalanced ? 'text-signal-cyan' : 'text-signal-amber'}`} />
-          {b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'} <Mark name="diagonal" className="size-4" />
-        </button>
-      </section>
+        <button type="button" onClick={openEntry} className={primaryButton}><Mark name="plus" className="size-[17px]" /> New entry</button>
+      </header>
 
-      <section aria-label="Key ledger figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map(metric => (
-          <button key={metric.label} type="button" onClick={metric.action} className={`${panel} min-w-0 p-4 text-left hover:border-signal-accent/60`}>
-            <span className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 text-sm font-medium text-signal-muted"><span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-signal-raised ${metric.colour}`}><Mark name={metric.icon} className="size-[17px]" /></span>{metric.label}</span>
-              <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
-            </span>
-            <span className="mt-3 block break-words font-mono text-[clamp(1.125rem,2.4vw,1.6rem)] font-semibold leading-tight tracking-[-.065em] text-signal-ink">{formatINR(metric.value)}</span>
-            <span className="mt-1.5 block text-sm leading-5 text-signal-muted">{metric.note}</span>
+      <section aria-label="Key ledger figures" className={`${panel} overflow-hidden`}>
+        <div className="relative isolate flex min-h-[190px] flex-col justify-between gap-4 overflow-hidden bg-linear-to-br from-signal-hero via-signal-panel to-signal-raised px-5 py-6 sm:min-h-[232px] sm:px-7 lg:flex-row lg:items-end">
+          <div className="absolute inset-y-0 -right-24 -z-10 w-[330px] opacity-55 sm:right-0 sm:w-[460px] sm:opacity-90 lg:right-[13%] lg:w-[53%]">
+            <SignalField balanced={b.isBalanced} />
+          </div>
+          <div className="relative min-w-0">
+            <p className="flex items-center gap-2 text-sm font-semibold text-signal-accent"><Mark name="layers" className="size-4" /> Net position</p>
+            <p className="mt-2 break-words font-mono text-[clamp(1.9rem,6vw,3.7rem)] font-medium leading-none tracking-[-.055em]">{formatINR(b.netInclConfirmedInterest)}</p>
+            <p className="mt-3 text-sm text-signal-muted">Including confirmed interest</p>
+          </div>
+          <button type="button" onClick={openReports} aria-label={`${b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}: open reports`} className="relative inline-flex min-h-11 max-w-full items-center gap-2 self-start rounded-lg border border-signal-line bg-signal-base/95 px-3 text-left text-sm font-semibold whitespace-nowrap hover:bg-signal-raised lg:self-end">
+            <Mark name={b.isBalanced ? 'check' : 'warning'} className={`size-4 shrink-0 ${b.isBalanced ? 'text-signal-cyan' : 'text-signal-amber'}`} />
+            {b.isBalanced ? 'Ledger balanced' : 'Ledger out of balance'} <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
           </button>
-        ))}
+        </div>
+        <div className="grid divide-y divide-signal-line border-t border-signal-line min-[550px]:grid-cols-3 min-[550px]:divide-x min-[550px]:divide-y-0">
+          {metrics.map(metric => (
+            <button key={metric.label} type="button" onClick={metric.action} className="min-w-0 px-5 py-4 text-left hover:bg-signal-raised focus-visible:-outline-offset-3 sm:px-7">
+              <span className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-signal-muted"><Mark name={metric.icon} className={`size-[17px] shrink-0 ${metric.colour}`} />{metric.label}</span>
+                <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
+              </span>
+              <span className="mt-2 block break-words font-mono text-[clamp(1.15rem,3vw,1.65rem)] font-medium leading-tight tracking-[-.045em]">{formatINR(metric.value)}</span>
+              <span className="mt-1 block text-sm leading-5 text-signal-muted">{metric.note}</span>
+            </button>
+          ))}
+        </div>
       </section>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <section aria-labelledby="liquidity-title" className={`${panel} min-w-0 p-5`}>
+      <div className={`${panel} grid min-w-0 divide-y divide-signal-line lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0`}>
+        <section aria-labelledby="liquidity-title" className="min-w-0 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div><h2 id="liquidity-title" className="text-xl font-semibold text-signal-ink">Liquidity by account</h2><p className="mt-1 text-sm text-signal-muted">Local ledger · Current balances in INR</p></div>
             <button type="button" onClick={openReports} className={subtleButton}>Open reports <Mark name="diagonal" className="size-4" /></button>
@@ -128,7 +137,7 @@ export function CommandCentre({ state, balances: b, openEntry, openReports, open
           </p>
         </section>
 
-        <section aria-labelledby="queue-title" className={`${panel} min-w-0 p-5`}>
+        <section aria-labelledby="queue-title" className="min-w-0 p-5 sm:p-6">
           <div><h2 id="queue-title" className="text-xl font-semibold text-signal-ink">Needs attention</h2><p className="mt-1 text-sm text-signal-muted">Items to review in the local ledger</p></div>
           <div className="mt-4 divide-y divide-signal-line">
             {queue.map(item => (

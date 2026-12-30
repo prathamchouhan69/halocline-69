@@ -1,25 +1,29 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Manrope:wght@400..800&family=Noto+Sans+Devanagari:wght@400..700&display=swap");
 @import "tailwindcss";
+@import "./components/ledger-skin.css";
 
 @theme {
   --font-display: "Fraunces", "Noto Sans Devanagari", Georgia, serif;
   --font-body: "Manrope", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-mono: "DM Mono", "Noto Sans Devanagari", ui-monospace, monospace;
-  --color-signal-base: #0c0d16;
-  --color-signal-sidebar: #10111d;
-  --color-signal-panel: #141624;
-  --color-signal-hero: #191731;
-  --color-signal-raised: #22243b;
-  --color-signal-track: #2a2d43;
-  --color-signal-line: #30324a;
-  --color-signal-ink: #f6f3ff;
-  --color-signal-muted: #b5b6ce;
-  --color-signal-accent: #bcabff;
-  --color-signal-accent-hover: #d5caff;
-  --color-signal-action: #1b123a;
-  --color-signal-cyan: #94e1ef;
-  --color-signal-blue: #9eaaff;
-  --color-signal-amber: #f4c78e;
+  --color-signal-base: #0d0f17;
+  --color-signal-sidebar: #10131e;
+  --color-signal-panel: #151925;
+  --color-signal-hero: #171829;
+  --color-signal-raised: #20263a;
+  --color-signal-track: #303751;
+  --color-signal-line: #333b50;
+  --color-signal-ink: #f6f4fb;
+  --color-signal-muted: #b5bfd2;
+  --color-signal-accent: #c8b9ff;
+  --color-signal-accent-hover: #e0d8ff;
+  --color-signal-action: #1c1636;
+  --color-signal-cyan: #abe8ec;
+  --color-signal-blue: #aebdff;
+  --color-signal-amber: #f4d098;
+  --color-signal-rose: #ffabbc;
+  --color-signal-danger: #922f49;
+  --color-signal-danger-hover: #aa3f5a;
 }
 
 @layer base {
@@ -50,7 +54,7 @@
   }
 
   :where(button, a, input, select, textarea, summary):focus-visible {
-    outline: 2px solid #5966e9;
+    outline: 2px solid var(--color-signal-accent);
     outline-offset: 3px;
   }
 

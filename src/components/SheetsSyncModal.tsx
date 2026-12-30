@@ -194,7 +194,7 @@ export function SheetsSyncModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="sheets-modal-title"
-      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="ledger-skin fixed inset-0 z-50 flex items-center justify-center bg-signal-base/80 p-4 backdrop-blur-sm"
     >
       <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto space-y-5">
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">

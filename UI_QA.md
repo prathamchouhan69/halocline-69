@@ -11,13 +11,13 @@
 
 | Role | Typeface and sizing |
 | --- | --- |
-| Wordmark and display | Fraunces; 22px wordmark, 43px mobile / 55px wider display; tight Latin display tracking |
+| Wordmark and display | Fraunces; 22px wordmark, fluid 32–57px overview heading; tight Latin display tracking |
 | Panel headings | Fraunces, 20px, semibold |
 | Navigation, labels, buttons and body | Manrope, 14px; minimum 44px interactive targets in the new workspace |
-| Amounts and technical labels | DM Mono, tabular figures; fluid 18–26px headline amounts, 14px account values, 12px compact tags |
+| Amounts and technical labels | DM Mono, tabular figures; fluid 30–59px net position, 18–26px supporting amounts, 14px account values |
 | Devanagari | Noto Sans Devanagari fallback; this is font support, not a Hindi localisation |
 
-Signal uses layered midnight surfaces, lavender actions, cyan for a balanced ledger, and amber for attention. The new shell uses no green. Established ledger work areas retain their light panel treatments. The geometric SVG marks share a 24-unit grid, rounded joins and a 1.55-unit stroke. Marks inside controls are hidden from assistive technology; the control carries the accessible name. Selection uses a border, a background and an accessible state. No state depends on animated motion.
+Signal uses layered midnight surfaces, lavender actions, cyan for a balanced ledger, and amber for attention. The overview, working pages, reports and dialogues share this palette, including form fields and chart labels. The geometric SVG marks share a 24-unit grid, rounded joins and a 1.55-unit stroke. Marks inside controls are hidden from assistive technology; the control carries the accessible name. Selection uses a border, a background and an accessible state. No state depends on animated motion.
 
 The hero uses sunflower-inspired golden-angle spacing and orbital symmetry to represent ledger integrity: opposing markers align when debits and credits balance and break symmetry when they do not. The adjacent text action gives the same state without the graphic and opens Reports. The liquidity panel groups existing balances as three reservoirs; every bar has a readable label and exact value, and selection exposes the account detail in text. Interlocking geometry marks the real Google Sheets linkage; it does not claim a live connection.
 
@@ -37,4 +37,4 @@ The hero uses sunflower-inspired golden-angle spacing and orbital symmetry to re
 | Vite warned about its future configuration loader | The Vite config relied on CommonJS path globals. The paths now use the ESM config directory without changing their targets. | Production build output. |
 | The split overview still triggered a bundle warning | The sandbox supplied `NODE_ENV=development`, so React's development runtime was included even for `vite build`. The production build command now explicitly sets production mode; the development command is unchanged. | Production build output. |
 
-Managed browser testing remains blocked by preview preflight. A separate defensive review should confirm the access policy and rate limits for the Gemini parser before public deployment; this UI pass does not change the server. No live data was written.
+The managed preview was restored. The visual cohesion pass was checked in the preview at a narrow viewport: Overview rendered, New entry opened the dark entry view, and the page finder opened Reports. A separate defensive review should confirm the access policy and rate limits for the Gemini parser before public deployment; this UI pass does not change the server. No live data was written.

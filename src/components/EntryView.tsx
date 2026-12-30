@@ -346,7 +346,7 @@ export function EntryView({
             className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3.5 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0f5132] focus:outline-none focus:ring-2 focus:ring-[#0f5132]/15 font-mono"
           />
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={handleParseShorthand}

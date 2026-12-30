@@ -87,9 +87,9 @@ export function DashboardView({
 
   // Liquid Split Donut math
   const liquidPos = [
-    { label: 'Cash', val: Math.max(0, b.cash), color: '#0f5132' },
-    { label: 'Axis', val: Math.max(0, b.axis), color: '#1e3a8a' },
-    { label: 'UCO', val: Math.max(0, b.uco), color: '#475569' },
+    { label: 'Cash', val: Math.max(0, b.cash), color: 'var(--color-signal-accent)' },
+    { label: 'Axis', val: Math.max(0, b.axis), color: 'var(--color-signal-cyan)' },
+    { label: 'UCO', val: Math.max(0, b.uco), color: 'var(--color-signal-blue)' },
   ];
   const liquidSum = Math.max(liquidPos.reduce((s, x) => s + x.val, 0), 1);
   let cumulative = 0;
@@ -142,9 +142,9 @@ export function DashboardView({
   // Interest Status Donut math
   const intExpCombined = round2(b.interestExpense + b.interestPayable);
   const interestSlices = [
-    { label: 'Confirmed Pending Rec.', val: Math.max(0, b.confirmedInterestReceivable), color: '#0f5132' },
-    { label: 'Fresh Int. Income', val: Math.max(0, b.interestIncome), color: '#0d9488' },
-    { label: 'Int. Expense / Payable', val: Math.max(0, intExpCombined), color: '#b91c1c' },
+    { label: 'Confirmed Pending Rec.', val: Math.max(0, b.confirmedInterestReceivable), color: 'var(--color-signal-accent)' },
+    { label: 'Fresh Int. Income', val: Math.max(0, b.interestIncome), color: 'var(--color-signal-cyan)' },
+    { label: 'Int. Expense / Payable', val: Math.max(0, intExpCombined), color: 'var(--color-signal-rose)' },
   ];
   const intSum = Math.max(interestSlices.reduce((s, x) => s + x.val, 0), 1);
   let intCum = 0;
@@ -274,16 +274,16 @@ export function DashboardView({
           <p className="text-xs text-slate-500 mt-0.5 mb-3">Incl. confirmed interest receivable</p>
           <svg viewBox="0 0 360 165" className="w-full h-40" role="img" aria-label="Net position trend line chart">
             {[0, 1, 2, 3].map((i) => (
-              <line key={i} x1="32" y1={32 + i * 33} x2="332" y2={32 + i * 33} stroke="#e2e8f0" strokeWidth="1" />
+              <line key={i} x1="32" y1={32 + i * 33} x2="332" y2={32 + i * 33} stroke="var(--color-signal-line)" strokeWidth="1" />
             ))}
-            <polyline fill="none" stroke="#0f5132" strokeWidth="2.5" strokeLinejoin="round" points={svgPoints} />
+            <polyline fill="none" stroke="var(--color-signal-accent)" strokeWidth="2.5" strokeLinejoin="round" points={svgPoints} />
             {trendPoints.map((pt, i) => {
               const x = 36 + (i / (trendPoints.length - 1)) * 288;
               const y = 132 - ((pt.value - minTrend) / Math.max(maxTrend - minTrend, 1)) * 96;
               return (
                 <g key={pt.label}>
-                  <circle cx={x} cy={y} r="3.5" fill="#0f5132" />
-                  <text x={x} y="154" textAnchor="middle" fontSize="10" fill="#64748b">
+                  <circle cx={x} cy={y} r="3.5" fill="var(--color-signal-accent)" />
+                  <text x={x} y="154" textAnchor="middle" fontSize="12" fill="var(--color-signal-muted)">
                     {pt.label}
                   </text>
                 </g>
@@ -302,7 +302,7 @@ export function DashboardView({
                 <span className="font-mono tabular-nums font-medium">{formatINR(assetsIncl)}</span>
               </div>
               <div className="h-3 rounded bg-slate-100 overflow-hidden">
-                <div className="h-full bg-[#0f5132]" style={{ width: `${(assetsIncl / maxBar) * 100}%` }} />
+                <div className="h-full bg-signal-accent" style={{ width: `${(assetsIncl / maxBar) * 100}%` }} />
               </div>
             </div>
             <div>
@@ -311,7 +311,7 @@ export function DashboardView({
                 <span className="font-mono tabular-nums font-medium">{formatINR(assetsExcl)}</span>
               </div>
               <div className="h-3 rounded bg-slate-100 overflow-hidden">
-                <div className="h-full bg-slate-600" style={{ width: `${(assetsExcl / maxBar) * 100}%` }} />
+                <div className="h-full bg-signal-blue" style={{ width: `${(assetsExcl / maxBar) * 100}%` }} />
               </div>
             </div>
             <div>
@@ -320,7 +320,7 @@ export function DashboardView({
                 <span className="font-mono tabular-nums font-medium text-red-700">{formatINR(liabilities)}</span>
               </div>
               <div className="h-3 rounded bg-slate-100 overflow-hidden">
-                <div className="h-full bg-red-700" style={{ width: `${(liabilities / maxBar) * 100}%` }} />
+                <div className="h-full bg-signal-rose" style={{ width: `${(liabilities / maxBar) * 100}%` }} />
               </div>
             </div>
           </div>
@@ -329,9 +329,9 @@ export function DashboardView({
         <section className="bg-white border border-slate-200 rounded-xl p-5">
           <h3 className="text-sm font-semibold text-slate-900">Liquid Split</h3>
           <p className="text-xs text-slate-500 mt-0.5 mb-3">Positive liquid balances distribution</p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-5">
             <svg viewBox="0 0 110 110" className="w-28 h-28 shrink-0 -rotate-90" role="img" aria-label="Liquid account split donut">
-              <circle cx="55" cy="55" r="40" fill="none" stroke="#f1f5f9" strokeWidth="14" />
+              <circle cx="55" cy="55" r="40" fill="none" stroke="var(--color-signal-track)" strokeWidth="14" />
               {donutSegs.map((seg) => (
                 <circle
                   key={seg.label}
@@ -348,9 +348,9 @@ export function DashboardView({
             </svg>
             <div className="space-y-2 text-sm flex-1">
               {[
-                { label: 'Cash', val: b.cash, color: '#0f5132' },
-                { label: 'Axis', val: b.axis, color: '#1e3a8a' },
-                { label: 'UCO', val: b.uco, color: '#475569' },
+                { label: 'Cash', val: b.cash, color: 'var(--color-signal-accent)' },
+                { label: 'Axis', val: b.axis, color: 'var(--color-signal-cyan)' },
+                { label: 'UCO', val: b.uco, color: 'var(--color-signal-blue)' },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2 text-slate-600">
@@ -391,8 +391,8 @@ export function DashboardView({
                 const val = Math.round(wfMax - (i / 3) * wfRange);
                 return (
                   <g key={i}>
-                    <line x1="56" y1={gy} x2="544" y2={gy} stroke="#e2e8f0" strokeWidth="1" />
-                    <text x="50" y={gy + 3} textAnchor="end" fontSize="9.5" fill="#64748b" className="font-mono">
+                    <line x1="56" y1={gy} x2="544" y2={gy} stroke="var(--color-signal-line)" strokeWidth="1" />
+                    <text x="50" y={gy + 3} textAnchor="end" fontSize="12" fill="var(--color-signal-muted)" className="font-mono">
                       {Math.round(val / 1000)}k
                     </text>
                   </g>
@@ -409,11 +409,11 @@ export function DashboardView({
                 const fill =
                   bar.kind === 'total'
                     ? idx === waterfallBars.length - 1
-                      ? '#0f5132'
-                      : '#475569'
+                      ? 'var(--color-signal-accent)'
+                      : 'var(--color-signal-blue)'
                     : bar.value >= 0
-                      ? '#0d9488'
-                      : '#b91c1c';
+                      ? 'var(--color-signal-cyan)'
+                      : 'var(--color-signal-rose)';
                 const labelVal =
                   bar.kind === 'total'
                     ? formatINR(bar.value)
@@ -435,7 +435,7 @@ export function DashboardView({
                         y1={connectorY}
                         x2={nextX}
                         y2={connectorY}
-                        stroke="#94a3b8"
+                        stroke="var(--color-signal-muted)"
                         strokeWidth="1"
                         strokeDasharray="3 3"
                       />
@@ -447,12 +447,12 @@ export function DashboardView({
                       textAnchor="middle"
                       fontSize="9.5"
                       fontWeight="600"
-                      fill={bar.kind === 'delta' && bar.value < 0 ? '#b91c1c' : '#0f172a'}
+                      fill={bar.kind === 'delta' && bar.value < 0 ? 'var(--color-signal-rose)' : 'var(--color-signal-ink)'}
                       className="font-mono"
                     >
                       {labelVal}
                     </text>
-                    <text x={x + barW / 2} y="168" textAnchor="middle" fontSize="9.5" fill="#475569">
+                    <text x={x + barW / 2} y="168" textAnchor="middle" fontSize="12" fill="var(--color-signal-muted)">
                       {bar.label}
                     </text>
                   </g>
@@ -470,7 +470,7 @@ export function DashboardView({
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-5">
               <svg viewBox="0 0 110 110" className="w-32 h-32 shrink-0 -rotate-90" role="img" aria-label="Interest status donut chart">
-                <circle cx="55" cy="55" r="40" fill="none" stroke="#f1f5f9" strokeWidth="14" />
+                <circle cx="55" cy="55" r="40" fill="none" stroke="var(--color-signal-track)" strokeWidth="14" />
                 {intSegs.map((seg) =>
                   seg.val > 0 ? (
                     <circle

@@ -199,7 +199,7 @@ export default function App() {
         </div>
       </aside>
 
-      <header className="sticky top-0 z-40 flex min-h-[64px] flex-wrap items-center justify-between gap-x-2 border-b border-signal-line bg-signal-base px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 flex min-h-[64px] flex-wrap items-center justify-between gap-x-2 border-b border-signal-line bg-signal-base/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-2">
           <button ref={menuButton} type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-controls="workspace-nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className="grid size-11 shrink-0 place-items-center rounded-lg border border-signal-line text-signal-muted md:hidden"><Mark name={menuOpen ? 'close' : 'menu'} /></button>
           <button type="button" onClick={() => navigate('overview')} className="min-h-11 font-display text-lg md:hidden">ṚTA <span className="font-body text-sm text-signal-muted">by KARM</span></button>
@@ -213,8 +213,12 @@ export default function App() {
 
       <main id="workspace-content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-[1510px] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8">
         {activeTab === 'overview' && <CommandCentre state={state} balances={balances} openEntry={() => navigate('entry')} openParties={() => navigate('parties')} openMemos={() => navigate('parties', true)} openRules={() => navigate('operations')} openReports={() => navigate('dashboard')} />}
-        {activeTab !== 'overview' && <div className="min-w-0 rounded-xl bg-slate-50 p-3 text-slate-900 sm:p-5">
-        <Suspense fallback={<p role="status" className="p-3 text-sm text-slate-700">Loading {activeLabel?.toLowerCase()}…</p>}>
+        {activeTab !== 'overview' && <div className="ledger-skin min-w-0">
+        <header className="mb-6 flex items-center gap-3 border-b border-signal-line pb-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-signal-line bg-signal-panel text-signal-accent"><Mark name={NAV_ITEMS.find(item => item.key === activeTab)?.icon ?? 'overview'} /></span>
+          <div><p className="text-sm font-semibold text-signal-muted">Finance workspace</p><h1 className="mt-0.5 font-display text-[clamp(1.65rem,4vw,2.65rem)] leading-tight tracking-tight">{activeLabel}</h1></div>
+        </header>
+        <Suspense fallback={<p role="status" className="p-3 text-sm text-signal-muted">Loading {activeLabel?.toLowerCase()}…</p>}>
         {activeTab === 'entry' && (
           <EntryView
             state={state}
@@ -227,7 +231,7 @@ export default function App() {
         )}
         {activeTab === 'dashboard' && (
           <>
-          <p className="mb-4 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">The historical net trend and opening bridge include illustrative baseline values. Current balances are from the local ledger.</p>
+          <p className="mb-4 rounded-lg border border-signal-line bg-signal-panel p-3 text-sm text-signal-muted">The historical net trend and opening bridge include illustrative baseline values. Current balances are from the local ledger.</p>
           <DashboardView
             state={state}
             onResetLedger={() => { resetDialog.current?.showModal(); resetCancel.current?.focus(); }}
@@ -281,7 +285,7 @@ export default function App() {
         <dialog
           ref={resetDialog}
           aria-labelledby="reset-dialog-title"
-          className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/55"
+          className="ledger-skin m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-signal-line bg-signal-panel p-5 text-signal-ink shadow-xl backdrop:bg-signal-base/80"
         >
             <h2 id="reset-dialog-title" className="text-base font-semibold text-slate-900">
               Reset Ledger to Opening Balance?
