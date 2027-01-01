@@ -1,51 +1,55 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400..600&family=Noto+Sans+Devanagari:wght@400..700&family=Space+Grotesk:wght@400..700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,500..800;1,500..700&display=swap");
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./theme/tokens.css";
 @import "./components/ledger-skin.css";
 
 @theme {
-  --font-display: "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-body: "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "Noto Sans Devanagari", ui-monospace, monospace;
-  --color-signal-base: #070a14;
-  --color-signal-sidebar: #0c1120;
-  --color-signal-panel: #111626;
-  --color-signal-hero: #101d33;
-  --color-signal-raised: #20263a;
-  --color-signal-track: #303751;
-  --color-signal-line: #333b50;
-  --color-signal-ink: #eceaf4;
-  --color-signal-muted: #b5bfd2;
-  --color-signal-accent: #53d8fb;
-  --color-signal-accent-hover: #a1ecff;
-  --color-signal-action: #071823;
-  --color-signal-cyan: #a99bff;
-  --color-signal-blue: #9abaff;
-  --color-signal-amber: #ffb347;
-  --color-signal-rose: #ff9090;
-  --color-signal-brass: #d4a35a;
-  --color-signal-danger: #922f49;
-  --color-signal-danger-hover: #aa3f5a;
+  --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-body: "DM Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Noto Sans Devanagari", ui-monospace, monospace;
+  /* Neel Dark Mode — Deep indigo-blue night canvas, strict < 1-2% green (0% default) */
+  --color-signal-base: #060b14;
+  --color-signal-sidebar: #0a1220;
+  --color-signal-panel: #0e1726;
+  --color-signal-hero: #0d213d;
+  --color-signal-raised: #18253b;
+  --color-signal-track: #263650;
+  --color-signal-line: #2c3d59;
+  --color-signal-ink: #eaf0f8;
+  --color-signal-muted: #a8b8d0;
+  --color-signal-accent: #5eb8ff;
+  --color-signal-accent-hover: #9cd4ff;
+  --color-signal-action: #041322;
+  --color-signal-cyan: #9dc2ff;
+  --color-signal-blue: #8cb8ff;
+  --color-signal-amber: #f4b457;
+  --color-signal-rose: #ff8d8d;
+  --color-signal-brass: #d9a45c;
+  --color-signal-danger: #9a2b43;
+  --color-signal-danger-hover: #b23953;
 }
 
 @utility ledger-day {
   color-scheme: light;
-  --color-signal-base: #f5f1e8;
-  --color-signal-sidebar: #faf7ef;
-  --color-signal-panel: #fffdf8;
-  --color-signal-hero: #e3f0f4;
-  --color-signal-raised: #eae5da;
-  --color-signal-track: #d5e0e5;
-  --color-signal-line: #c6beb0;
-  --color-signal-ink: #171a26;
-  --color-signal-muted: #4c5160;
-  --color-signal-accent: #00647f;
-  --color-signal-accent-hover: #004e66;
-  --color-signal-action: #fffdf8;
-  --color-signal-cyan: #4f3fb0;
-  --color-signal-blue: #34569b;
-  --color-signal-amber: #8a4b00;
-  --color-signal-rose: #b3261e;
-  --color-signal-brass: #805300;
+  /* Neel Light Mode — Crisp sky-tinted slate paper, zero green */
+  --color-signal-base: #f3f6fa;
+  --color-signal-sidebar: #f8fafd;
+  --color-signal-panel: #fcfdff;
+  --color-signal-hero: #e1ecf8;
+  --color-signal-raised: #e8eef6;
+  --color-signal-track: #d2deec;
+  --color-signal-line: #c4d0e0;
+  --color-signal-ink: #0f172a;
+  --color-signal-muted: #45536a;
+  --color-signal-accent: #0b4f8c;
+  --color-signal-accent-hover: #083d6e;
+  --color-signal-action: #fcfdff;
+  --color-signal-cyan: #1b45a8;
+  --color-signal-blue: #1e4b99;
+  --color-signal-amber: #8a4a00;
+  --color-signal-rose: #a8241d;
+  --color-signal-brass: #7f5100;
   & .ledger-skin { color-scheme: light; }
 }
 
@@ -63,6 +67,10 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
+  }
+
+  html[lang="hi"] body {
+    line-height: 1.65;
   }
 
   h1,
@@ -116,15 +124,42 @@
   html,
   body {
     background: #ffffff !important;
-    color: #111827 !important;
+    color: #0f172a !important;
     overflow: visible !important;
     height: auto !important;
     padding: 0 !important;
     margin: 0 !important;
   }
 
-  body * {
+  body:has(.printable-statement-dialog[open]) * {
     visibility: hidden !important;
+  }
+
+  body:not(:has(.printable-statement-dialog[open])) {
+    --color-signal-base: #ffffff;
+    --color-signal-sidebar: #ffffff;
+    --color-signal-panel: #ffffff;
+    --color-signal-hero: #eef4fa;
+    --color-signal-raised: #f1f5f9;
+    --color-signal-track: #e2e8f0;
+    --color-signal-line: #cbd5e1;
+    --color-signal-ink: #0f172a;
+    --color-signal-muted: #45536a;
+    --color-signal-accent: #0b4f8c;
+    --color-signal-cyan: #1b45a8;
+    --color-signal-blue: #1e4b99;
+    --color-signal-amber: #8a4a00;
+    --color-signal-rose: #a8241d;
+    color-scheme: light !important;
+  }
+
+  body:not(:has(.printable-statement-dialog[open])) .ledger-skin {
+    color-scheme: light !important;
+  }
+
+  body:not(:has(.printable-statement-dialog[open])) section {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .no-print,
@@ -133,12 +168,12 @@
     display: none !important;
   }
 
-  .printable-statement-dialog,
-  .printable-statement-dialog * {
+  .printable-statement-dialog[open],
+  .printable-statement-dialog[open] * {
     visibility: visible !important;
   }
 
-  .printable-statement-dialog {
+  .printable-statement-dialog[open] {
     position: absolute !important;
     inset: 0 auto auto 0 !important;
     display: block !important;
@@ -151,7 +186,7 @@
     box-shadow: none !important;
     overflow: visible !important;
     background: #ffffff !important;
-    color: #111827 !important;
+    color: #0f172a !important;
   }
 
   .printable-statement-dialog::backdrop {
@@ -162,8 +197,8 @@
   .printable-statement-sheet,
   .printable-statement-sheet * {
     background: transparent !important;
-    color: #111827 !important;
-    border-color: #d4d4d8 !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
     box-shadow: none !important;
   }
 
@@ -173,6 +208,6 @@
 
   .printable-statement-sheet thead,
   .printable-statement-sheet tfoot {
-    background: #f4f4f5 !important;
+    background: #f1f5f9 !important;
   }
 }

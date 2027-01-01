@@ -1,0 +1,542 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedEmail() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNumber(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    function hasParentAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidControls(c) {
+      return c is map
+        && c.keys().hasAll([
+          'cashLimit', 'axisLimit', 'ucoLimit', 'dailyCloseRequired',
+          'lastVoucherSeq', 'lastJournalSeq', 'lastPromptSeq',
+          'lastTransferSeq', 'lastDiffSeq', 'lastRecSeq', 'lastCorrectionSeq',
+          'lastReconcileDate', 'dashboardRefreshedAt', 'openingDate'
+        ])
+        && c.keys().hasOnly([
+          'cashLimit', 'axisLimit', 'ucoLimit', 'dailyCloseRequired',
+          'lastVoucherSeq', 'lastJournalSeq', 'lastPromptSeq',
+          'lastTransferSeq', 'lastDiffSeq', 'lastRecSeq', 'lastCorrectionSeq',
+          'lastReconcileDate', 'dashboardRefreshedAt', 'openingDate'
+        ])
+        && c.cashLimit is number
+        && c.axisLimit is number
+        && c.ucoLimit is number
+        && c.dailyCloseRequired is bool
+        && c.lastVoucherSeq is number && c.lastVoucherSeq >= 0
+        && c.lastJournalSeq is number && c.lastJournalSeq >= 0
+        && c.lastPromptSeq is number && c.lastPromptSeq >= 0
+        && c.lastTransferSeq is number && c.lastTransferSeq >= 0
+        && c.lastDiffSeq is number && c.lastDiffSeq >= 0
+        && c.lastRecSeq is number && c.lastRecSeq >= 0
+        && c.lastCorrectionSeq is number && c.lastCorrectionSeq >= 0
+        && c.lastReconcileDate is string && c.lastReconcileDate.size() <= 32
+        && c.dashboardRefreshedAt is string && c.dashboardRefreshedAt.size() <= 64
+        && c.openingDate is string && c.openingDate.size() <= 16;
+    }
+
+    function isValidLinkedSheet(s) {
+      return s is map
+        && s.keys().hasAll(['spreadsheetId', 'title', 'spreadsheetUrl', 'lastSyncedAt'])
+        && s.keys().hasOnly(['spreadsheetId', 'title', 'spreadsheetUrl', 'lastSyncedAt'])
+        && s.spreadsheetId is string && s.spreadsheetId.size() <= 128
+        && s.title is string && s.title.size() <= 200
+        && s.spreadsheetUrl is string && s.spreadsheetUrl.size() <= 500
+        && s.lastSyncedAt is string && s.lastSyncedAt.size() <= 64;
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'controls', 'categories', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'controls', 'categories', 'linkedSheet', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && isValidControls(data.controls)
+        && data.categories is list && data.categories.size() <= 40
+        && (data.categories.size() == 0 || (data.categories[0] is string && data.categories[0].size() <= 80))
+        && (!('linkedSheet' in data) || isValidLinkedSheet(data.linkedSheet))
+        && data.schemaVersion is number && data.schemaVersion == 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidParty(data, userId, partyId) {
+      return data.keys().hasAll(['ownerId', 'partyCode', 'mnemonic', 'canonicalName', 'aliases', 'phone', 'type', 'status', 'alert', 'tbdInterest', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'partyCode', 'mnemonic', 'canonicalName', 'aliases', 'phone', 'type', 'status', 'alert', 'tbdInterest', 'notes', 'interestRateMonthly', 'dueDay', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.partyCode is string && data.partyCode == partyId && isValidId(data.partyCode) && data.partyCode.size() <= 64
+        && data.mnemonic is string && data.mnemonic.size() >= 1 && data.mnemonic.size() <= 64
+        && data.canonicalName is string && data.canonicalName.size() >= 1 && data.canonicalName.size() <= 120
+        && data.aliases is list && data.aliases.size() <= 20
+        && (data.aliases.size() == 0 || (data.aliases[0] is string && data.aliases[0].size() <= 80))
+        && data.phone is string && data.phone.size() <= 32
+        && data.type in ['Debtor', 'Creditor', 'Both']
+        && data.status in ['Active', 'Settled']
+        && data.alert is string && data.alert.size() <= 300
+        && data.tbdInterest is bool
+        && data.notes is string && data.notes.size() <= 600
+        && isOptNumber(data, 'interestRateMonthly')
+        && isOptNumber(data, 'dueDay')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoucher(data, userId, voucherId) {
+      return data.keys().hasAll([
+          'ownerId', 'voucherId', 'date', 'time', 'promptId', 'mode', 'partyCode',
+          'fromParty', 'toParty', 'totalAmount', 'principal', 'interest', 'expense',
+          'source', 'destination', 'status', 'aiRemark', 'userRemark', 'netBefore',
+          'netAfter', 'netChange', 'warning', 'reversedFlag', 'reversalOf',
+          'originalVoucherId', 'reference', 'idempotencyKey', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'voucherId', 'date', 'time', 'promptId', 'mode', 'partyCode',
+          'fromParty', 'toParty', 'totalAmount', 'principal', 'interest', 'expense',
+          'source', 'destination', 'status', 'aiRemark', 'userRemark', 'netBefore',
+          'netAfter', 'netChange', 'warning', 'reversedFlag', 'reversalOf',
+          'originalVoucherId', 'reference', 'idempotencyKey', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.voucherId is string && data.voucherId == voucherId && isValidId(data.voucherId) && data.voucherId.size() <= 64
+        && data.date is string && data.date.size() <= 16 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.time is string && data.time.size() <= 16
+        && data.promptId is string && data.promptId.size() <= 64
+        && data.mode in ['R', 'G', 'P', 'B', 'I', 'IP', 'E', 'T', 'X', 'C', 'H', 'CLOSE', 'OPENING']
+        && data.partyCode is string && data.partyCode.size() <= 64
+        && data.fromParty is string && data.fromParty.size() <= 120
+        && data.toParty is string && data.toParty.size() <= 120
+        && data.totalAmount is number
+        && data.principal is number
+        && data.interest is number
+        && data.expense is number
+        && data.source is string && data.source.size() <= 32
+        && data.destination is string && data.destination.size() <= 32
+        && data.status in ['POSTED', 'REVERSED']
+        && data.aiRemark is string && data.aiRemark.size() <= 500
+        && data.userRemark is string && data.userRemark.size() <= 500
+        && data.netBefore is number
+        && data.netAfter is number
+        && data.netChange is number
+        && data.warning is string && data.warning.size() <= 500
+        && data.reversedFlag is bool
+        && data.reversalOf is string && data.reversalOf.size() <= 64
+        && data.originalVoucherId is string && data.originalVoucherId.size() <= 64
+        && data.reference is string && data.reference.size() <= 120
+        && data.idempotencyKey is string && data.idempotencyKey.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJournalLine(data, userId, lineId) {
+      return data.keys().hasAll([
+          'ownerId', 'journalLineId', 'voucherId', 'date', 'time', 'lineNo',
+          'accountCode', 'accountName', 'partyCode', 'debit', 'credit', 'principal',
+          'interest', 'expense', 'source', 'destination', 'remark', 'status',
+          'reversalFlag', 'originalJournalLineId', 'reference', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'journalLineId', 'voucherId', 'date', 'time', 'lineNo',
+          'accountCode', 'accountName', 'partyCode', 'debit', 'credit', 'principal',
+          'interest', 'expense', 'source', 'destination', 'remark', 'status',
+          'reversalFlag', 'originalJournalLineId', 'reference', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.journalLineId is string && data.journalLineId == lineId && isValidId(data.journalLineId) && data.journalLineId.size() <= 64
+        && data.voucherId is string && data.voucherId.size() >= 1 && data.voucherId.size() <= 64
+        && data.date is string && data.date.size() <= 16 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.time is string && data.time.size() <= 16
+        && data.lineNo is number && data.lineNo >= 1
+        && data.accountCode is string && data.accountCode.size() >= 1 && data.accountCode.size() <= 64
+        && data.accountName is string && data.accountName.size() <= 120
+        && data.partyCode is string && data.partyCode.size() <= 64
+        && data.debit is number && data.debit >= 0
+        && data.credit is number && data.credit >= 0
+        && data.principal is number
+        && data.interest is number
+        && data.expense is number
+        && data.source is string && data.source.size() <= 32
+        && data.destination is string && data.destination.size() <= 32
+        && data.remark is string && data.remark.size() <= 500
+        && data.status == 'POSTED'
+        && data.reversalFlag is bool
+        && data.originalJournalLineId is string && data.originalJournalLineId.size() <= 64
+        && data.reference is string && data.reference.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPendingTransfer(data, userId, transferId) {
+      return data.keys().hasAll([
+          'ownerId', 'transferId', 'date', 'source', 'destination', 'amount',
+          'beneficiary', 'partyCode', 'mode', 'status', 'draftVoucherId',
+          'finalVoucherId', 'remark', 'rawPrompt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'transferId', 'date', 'source', 'destination', 'amount',
+          'beneficiary', 'partyCode', 'mode', 'status', 'draftVoucherId',
+          'finalVoucherId', 'remark', 'rawPrompt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.transferId is string && data.transferId == transferId && isValidId(data.transferId) && data.transferId.size() <= 64
+        && data.date is string && data.date.size() <= 16
+        && data.source is string && data.source.size() <= 16
+        && data.destination is string && data.destination.size() <= 16
+        && data.amount is number && data.amount > 0
+        && data.beneficiary is string && data.beneficiary.size() <= 120
+        && data.partyCode is string && data.partyCode.size() <= 64
+        && data.mode in ['R', 'G', 'P', 'B', 'T']
+        && data.status in ['PENDING', 'SUCCEEDED', 'FAILED']
+        && data.draftVoucherId is string && data.draftVoucherId.size() <= 64
+        && data.finalVoucherId is string && data.finalVoucherId.size() <= 64
+        && data.remark is string && data.remark.size() <= 500
+        && data.rawPrompt is string && data.rawPrompt.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReconciliation(data, userId, recId) {
+      return data.keys().hasAll([
+          'ownerId', 'recId', 'date', 'account', 'calculatedClosing', 'actualClosing',
+          'difference', 'status', 'resolutionType', 'linkedVoucherId', 'remark',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'recId', 'date', 'account', 'calculatedClosing', 'actualClosing',
+          'difference', 'status', 'resolutionType', 'linkedVoucherId', 'remark',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.recId is string && data.recId == recId && isValidId(data.recId) && data.recId.size() <= 64
+        && data.date is string && data.date.size() <= 16
+        && data.account in ['CASH', 'AXIS', 'UCO']
+        && data.calculatedClosing is number
+        && data.actualClosing is number
+        && data.difference is number
+        && data.status in ['RECONCILED', 'UNRECONCILED']
+        && data.resolutionType is string && data.resolutionType.size() <= 64
+        && data.linkedVoucherId is string && data.linkedVoucherId.size() <= 64
+        && data.remark is string && data.remark.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUnreconciledDiff(data, userId, diffId) {
+      return data.keys().hasAll([
+          'ownerId', 'diffId', 'date', 'account', 'calculated', 'actual',
+          'difference', 'status', 'reason', 'linkedVoucherId', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'diffId', 'date', 'account', 'calculated', 'actual',
+          'difference', 'status', 'reason', 'linkedVoucherId', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.diffId is string && data.diffId == diffId && isValidId(data.diffId) && data.diffId.size() <= 64
+        && data.date is string && data.date.size() <= 16
+        && data.account in ['CASH', 'AXIS', 'UCO']
+        && data.calculated is number
+        && data.actual is number
+        && data.difference is number
+        && data.status in ['UNRESOLVED', 'RESOLVED']
+        && data.reason is string && data.reason.size() <= 300
+        && data.linkedVoucherId is string && data.linkedVoucherId.size() <= 64
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFutureMemo(data, userId, memoId) {
+      return data.keys().hasAll([
+          'ownerId', 'memoId', 'type', 'party', 'amount', 'dueDate',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'memoId', 'type', 'party', 'amount', 'dueDate', 'billingDate',
+          'status', 'promotedVoucherId', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.memoId is string && data.memoId == memoId && isValidId(data.memoId) && data.memoId.size() <= 64
+        && data.type in ['FUTURE_DUE', 'OFF_LEDGER_CONTINGENT']
+        && data.party is string && data.party.size() <= 120
+        && data.amount is number && data.amount >= 0
+        && data.dueDate is string && data.dueDate.size() <= 16
+        && isOptString(data, 'billingDate', 16)
+        && data.status in ['MEMO_ONLY', 'PROMOTED']
+        && isOptString(data, 'promotedVoucherId', 64)
+        && data.notes is string && data.notes.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCorrection(data, userId, correctionId) {
+      return data.keys().hasAll([
+          'ownerId', 'correctionId', 'originalVoucherId', 'reversalVoucherId',
+          'newVoucherId', 'reason', 'timestamp', 'user', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'correctionId', 'originalVoucherId', 'reversalVoucherId',
+          'newVoucherId', 'reason', 'timestamp', 'user', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.correctionId is string && data.correctionId == correctionId && isValidId(data.correctionId) && data.correctionId.size() <= 64
+        && data.originalVoucherId is string && data.originalVoucherId.size() <= 64
+        && data.reversalVoucherId is string && data.reversalVoucherId.size() <= 64
+        && data.newVoucherId is string && data.newVoucherId.size() <= 64
+        && data.reason is string && data.reason.size() <= 500
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && data.user is string && data.user.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditEntry(data, userId, auditId) {
+      return data.keys().hasAll([
+          'ownerId', 'auditId', 'timestamp', 'action', 'promptId',
+          'voucherId', 'user', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'auditId', 'timestamp', 'action', 'promptId',
+          'voucherId', 'user', 'details', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.auditId is string && data.auditId == auditId && isValidId(data.auditId) && data.auditId.size() <= 64
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && data.action is string && data.action.size() <= 80
+        && data.promptId is string && data.promptId.size() <= 64
+        && data.voucherId is string && data.voucherId.size() <= 64
+        && data.user is string && data.user.size() <= 120
+        && data.details is string && data.details.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().schemaVersion == existing().schemaVersion
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['controls', 'categories', 'linkedSheet', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /parties/{partyId} {
+        allow get: if isValidId(userId) && isValidId(partyId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(partyId)
+          && isValidParty(incoming(), userId, partyId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(partyId)
+          && isValidParty(incoming(), userId, partyId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().partyCode == existing().partyCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'mnemonic', 'canonicalName', 'aliases', 'phone', 'type', 'status',
+            'alert', 'tbdInterest', 'notes', 'interestRateMonthly', 'dueDay', 'updatedAt'
+          ])
+          && hasParentAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(partyId) && isVerifiedOwner(userId);
+      }
+
+      match /vouchers/{voucherId} {
+        allow get: if isValidId(userId) && isValidId(voucherId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(voucherId)
+          && isValidVoucher(incoming(), userId, voucherId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(voucherId)
+          && isValidVoucher(incoming(), userId, voucherId)
+          && existing().status == 'POSTED'
+          && incoming().status == 'REVERSED'
+          && incoming().reversedFlag == true
+          && incoming().ownerId == existing().ownerId
+          && incoming().voucherId == existing().voucherId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reversedFlag', 'updatedAt'])
+          && hasParentAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(voucherId) && isVerifiedOwner(userId);
+      }
+
+      match /journal/{lineId} {
+        allow get: if isValidId(userId) && isValidId(lineId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(lineId)
+          && isValidJournalLine(incoming(), userId, lineId)
+          && incoming().createdAt == request.time
+          && hasParentAfter(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(lineId) && isVerifiedOwner(userId);
+      }
+
+      match /pendingTransfers/{transferId} {
+        allow get: if isValidId(userId) && isValidId(transferId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(transferId)
+          && isValidPendingTransfer(incoming(), userId, transferId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(transferId)
+          && isValidPendingTransfer(incoming(), userId, transferId)
+          && existing().status == 'PENDING'
+          && incoming().status in ['SUCCEEDED', 'FAILED']
+          && incoming().ownerId == existing().ownerId
+          && incoming().transferId == existing().transferId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'finalVoucherId', 'remark', 'updatedAt'])
+          && hasParentAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(transferId) && isVerifiedOwner(userId);
+      }
+
+      match /reconciliations/{recId} {
+        allow get: if isValidId(userId) && isValidId(recId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(recId)
+          && isValidReconciliation(incoming(), userId, recId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(recId)
+          && isValidReconciliation(incoming(), userId, recId)
+          && existing().status == 'UNRECONCILED'
+          && incoming().ownerId == existing().ownerId
+          && incoming().recId == existing().recId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionType', 'linkedVoucherId', 'remark', 'updatedAt'])
+          && hasParentAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(recId) && isVerifiedOwner(userId);
+      }
+
+      match /unreconciled/{diffId} {
+        allow get: if isValidId(userId) && isValidId(diffId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(diffId)
+          && isValidUnreconciledDiff(incoming(), userId, diffId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(diffId)
+          && isValidUnreconciledDiff(incoming(), userId, diffId)
+          && existing().status == 'UNRESOLVED'
+          && incoming().status == 'RESOLVED'
+          && incoming().ownerId == existing().ownerId
+          && incoming().diffId == existing().diffId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reason', 'linkedVoucherId', 'notes', 'updatedAt'])
+          && hasParentAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(diffId) && isVerifiedOwner(userId);
+      }
+
+      match /futureMemos/{memoId} {
+        allow get: if isValidId(userId) && isValidId(memoId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(memoId)
+          && isValidFutureMemo(incoming(), userId, memoId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(memoId)
+          && isValidFutureMemo(incoming(), userId, memoId)
+          && existing().status == 'MEMO_ONLY'
+          && incoming().ownerId == existing().ownerId
+          && incoming().memoId == existing().memoId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'promotedVoucherId', 'notes', 'updatedAt'])
+          && hasParentAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(memoId) && isVerifiedOwner(userId);
+      }
+
+      match /corrections/{correctionId} {
+        allow get: if isValidId(userId) && isValidId(correctionId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(correctionId)
+          && isValidCorrection(incoming(), userId, correctionId)
+          && incoming().createdAt == request.time
+          && hasParentAfter(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(correctionId) && isVerifiedOwner(userId);
+      }
+
+      match /auditLog/{auditId} {
+        allow get: if isValidId(userId) && isValidId(auditId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(auditId)
+          && isValidAuditEntry(incoming(), userId, auditId)
+          && incoming().createdAt == request.time
+          && hasParentAfter(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(auditId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

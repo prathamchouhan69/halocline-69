@@ -129,7 +129,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
           <ol className="mt-3 space-y-2 text-sm text-signal-muted list-decimal list-inside">
             <li>Tap the <strong className="text-signal-ink">Share</strong> button in the Safari toolbar.</li>
             <li>Scroll down and tap <strong className="text-signal-ink">Add to Home Screen</strong>.</li>
-            <li>Tap <strong className="text-signal-ink">Add</strong> to launch ṚTA Ledger like a native app.</li>
+            <li>Tap <strong className="text-signal-ink">Add</strong> to launch Neel like a native app.</li>
           </ol>
           <button
             type="button"

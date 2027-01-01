@@ -29,7 +29,8 @@ test('overview shows the existing ledger balances and identifies starter data', 
   for (const value of [balances.netInclConfirmedInterest, balances.totalLiquid, balances.debtorsPrincipal, balances.creditorsPrincipal, balances.cash, balances.axis, balances.uco]) {
     assert.ok(page.includes(formatINR(value)), `Missing ledger amount ${formatINR(value)}`);
   }
-  assert.match(page, /Starter opening balances · Not synced to Google Sheets/);
+  assert.match(page, /Opening snapshot \((?:0?1 Jan 2027)\) · Not synced yet/);
+  assert.match(page, /Overdue &amp; due reminders/);
   assert.match(page, /Debits and credits are balanced/);
   assert.equal([...page.matchAll(/aria-pressed="false"/g)].length, 3);
 });
@@ -40,7 +41,7 @@ test('overview reflects voucher history without treating the opening record as a
   const page = renderLedger({ ...state, vouchers: [...state.vouchers, voucher] });
   assert.match(page, /QA receipt/);
   assert.ok(page.includes(formatINR(voucher.totalAmount)));
-  assert.doesNotMatch(page, /Starter opening balances/);
+  assert.doesNotMatch(page, /Opening snapshot/);
   assert.ok(!page.includes(formatINR(state.vouchers[0].totalAmount)));
 });
 

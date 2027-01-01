@@ -440,19 +440,19 @@ export const WEB_AND_DOCS: VaultFile[] = [
    - ALLOWED_EMAILS       = your.email@gmail.com
 6. Select \`setupLedger\` in the Apps Script editor and click **Run**. Authorize Google Sheets + external URL fetch permissions.
 7. Confirm Execution Log outputs \`passed: true\` from \`verifyOpeningBalance()\`:
-   - Debtors Principal: ₹3,25,700
-   - Confirmed Interest: ₹20,500
-   - Cash ₹5,000 · Axis ₹1,200 · UCO ₹2,000
-   - Creditors Principal: ₹1,99,950
-   - Net excl. interest: ₹1,33,950
-   - Net incl. confirmed interest: ₹1,54,450 (+ Amit TBD)
+   - Debtors Principal: ₹3,49,700
+   - Pending / Tracked Interest: ₹17,000
+   - Cash ₹1,02,500 · Axis ₹0 · UCO ₹1,200
+   - Creditors Principal: ₹3,12,000
+   - Net excl. interest: ₹1,41,400
+   - Net incl. tracked interest: ₹1,58,400 (off-ledger Bittu 2 Credit Card ₹41,000 & Bittu ₹2,700 due memo excluded)
 8. Select \`runAllTests\` and verify 8/8 pass.
 9. Click **Deploy → New deployment → Web app**:
    - Execute as: **Me**
    - Who has access: **Only myself**
 10. Open the Web App URL on your phone and add to Home Screen.
 11. Run your first smoke test:
-    - Parse "29/12 R Amit 12000 C P10000 I2000" -> verify preview DR=CR=₹12,000 -> POST.
+    - Parse "31/12 R Amit 12000 C P10000 I2000" -> verify preview DR=CR=₹12,000 -> POST.
     - Check Daily Close on Cash / Axis / UCO.
 `,
   },

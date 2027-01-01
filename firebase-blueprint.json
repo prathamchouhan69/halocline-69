@@ -1,0 +1,292 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private owner ledger workspace settings, controls, categories, and optional linked Google Sheet metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "controls": {
+          "type": "object",
+          "description": "Ledger control limits and sequence counters."
+        },
+        "categories": {
+          "type": "array",
+          "description": "Expense categories (bounded <= 40 items)."
+        },
+        "linkedSheet": {
+          "type": "object",
+          "description": "Optional linked Google Spreadsheet metadata."
+        },
+        "schemaVersion": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "controls", "categories", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "Party": {
+      "title": "Party",
+      "description": "Counterparty record stored privately under a user's workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partyCode": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mnemonic": { "type": "string", "maxLength": 64 },
+        "canonicalName": { "type": "string", "maxLength": 120 },
+        "aliases": { "type": "array", "description": "Bounded <= 20 alias strings." },
+        "phone": { "type": "string", "maxLength": 32 },
+        "type": { "type": "string", "enum": ["Debtor", "Creditor", "Both"] },
+        "status": { "type": "string", "enum": ["Active", "Settled"] },
+        "alert": { "type": "string", "maxLength": 300 },
+        "tbdInterest": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "interestRateMonthly": { "type": "number" },
+        "dueDay": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "partyCode", "mnemonic", "canonicalName", "aliases", "phone", "type", "status", "alert", "tbdInterest", "notes", "createdAt", "updatedAt"]
+    },
+    "Voucher": {
+      "title": "Voucher",
+      "description": "Posted or reversed accounting voucher summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voucherId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 16, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "time": { "type": "string", "maxLength": 16 },
+        "promptId": { "type": "string", "maxLength": 64 },
+        "mode": { "type": "string", "enum": ["R", "G", "P", "B", "I", "IP", "E", "T", "X", "C", "H", "CLOSE", "OPENING"] },
+        "partyCode": { "type": "string", "maxLength": 64 },
+        "fromParty": { "type": "string", "maxLength": 120 },
+        "toParty": { "type": "string", "maxLength": 120 },
+        "totalAmount": { "type": "number" },
+        "principal": { "type": "number" },
+        "interest": { "type": "number" },
+        "expense": { "type": "number" },
+        "source": { "type": "string", "maxLength": 32 },
+        "destination": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["POSTED", "REVERSED"] },
+        "aiRemark": { "type": "string", "maxLength": 500 },
+        "userRemark": { "type": "string", "maxLength": 500 },
+        "netBefore": { "type": "number" },
+        "netAfter": { "type": "number" },
+        "netChange": { "type": "number" },
+        "warning": { "type": "string", "maxLength": 500 },
+        "reversedFlag": { "type": "boolean" },
+        "reversalOf": { "type": "string", "maxLength": 64 },
+        "originalVoucherId": { "type": "string", "maxLength": 64 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "idempotencyKey": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "voucherId", "date", "time", "promptId", "mode", "partyCode", "fromParty", "toParty", "totalAmount", "principal", "interest", "expense", "source", "destination", "status", "aiRemark", "userRemark", "netBefore", "netAfter", "netChange", "warning", "reversedFlag", "reversalOf", "originalVoucherId", "reference", "idempotencyKey", "createdAt", "updatedAt"]
+    },
+    "JournalLine": {
+      "title": "JournalLine",
+      "description": "Immutable double-entry journal line.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "journalLineId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voucherId": { "type": "string", "maxLength": 64 },
+        "date": { "type": "string", "maxLength": 16, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "time": { "type": "string", "maxLength": 16 },
+        "lineNo": { "type": "number" },
+        "accountCode": { "type": "string", "maxLength": 64 },
+        "accountName": { "type": "string", "maxLength": 120 },
+        "partyCode": { "type": "string", "maxLength": 64 },
+        "debit": { "type": "number" },
+        "credit": { "type": "number" },
+        "principal": { "type": "number" },
+        "interest": { "type": "number" },
+        "expense": { "type": "number" },
+        "source": { "type": "string", "maxLength": 32 },
+        "destination": { "type": "string", "maxLength": 32 },
+        "remark": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["POSTED"] },
+        "reversalFlag": { "type": "boolean" },
+        "originalJournalLineId": { "type": "string", "maxLength": 64 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "journalLineId", "voucherId", "date", "time", "lineNo", "accountCode", "accountName", "partyCode", "debit", "credit", "principal", "interest", "expense", "source", "destination", "remark", "status", "reversalFlag", "originalJournalLineId", "reference", "createdAt"]
+    },
+    "PendingTransfer": {
+      "title": "PendingTransfer",
+      "description": "Held or pending transfer record with zero balance impact until finalized.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transferId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 16 },
+        "source": { "type": "string", "maxLength": 16 },
+        "destination": { "type": "string", "maxLength": 16 },
+        "amount": { "type": "number" },
+        "beneficiary": { "type": "string", "maxLength": 120 },
+        "partyCode": { "type": "string", "maxLength": 64 },
+        "mode": { "type": "string", "enum": ["R", "G", "P", "B", "T"] },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCEEDED", "FAILED"] },
+        "draftVoucherId": { "type": "string", "maxLength": 64 },
+        "finalVoucherId": { "type": "string", "maxLength": 64 },
+        "remark": { "type": "string", "maxLength": 500 },
+        "rawPrompt": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "transferId", "date", "amount", "beneficiary", "mode", "status", "draftVoucherId", "finalVoucherId", "remark", "rawPrompt", "createdAt", "updatedAt"]
+    },
+    "Reconciliation": {
+      "title": "Reconciliation",
+      "description": "Daily close cash/bank reconciliation record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 16 },
+        "account": { "type": "string", "enum": ["CASH", "AXIS", "UCO"] },
+        "calculatedClosing": { "type": "number" },
+        "actualClosing": { "type": "number" },
+        "difference": { "type": "number" },
+        "status": { "type": "string", "enum": ["RECONCILED", "UNRECONCILED"] },
+        "resolutionType": { "type": "string", "maxLength": 64 },
+        "linkedVoucherId": { "type": "string", "maxLength": 64 },
+        "remark": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "recId", "date", "account", "calculatedClosing", "actualClosing", "difference", "status", "resolutionType", "linkedVoucherId", "remark", "createdAt", "updatedAt"]
+    },
+    "UnreconciledDiff": {
+      "title": "UnreconciledDiff",
+      "description": "Tracked cash/bank close discrepancy.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "diffId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 16 },
+        "account": { "type": "string", "enum": ["CASH", "AXIS", "UCO"] },
+        "calculated": { "type": "number" },
+        "actual": { "type": "number" },
+        "difference": { "type": "number" },
+        "status": { "type": "string", "enum": ["UNRESOLVED", "RESOLVED"] },
+        "reason": { "type": "string", "maxLength": 300 },
+        "linkedVoucherId": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "diffId", "date", "account", "calculated", "actual", "difference", "status", "reason", "linkedVoucherId", "notes", "createdAt", "updatedAt"]
+    },
+    "FutureMemo": {
+      "title": "FutureMemo",
+      "description": "Off-ledger contingent or future due memo record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memoId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["FUTURE_DUE", "OFF_LEDGER_CONTINGENT"] },
+        "party": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 16 },
+        "billingDate": { "type": "string", "maxLength": 16 },
+        "status": { "type": "string", "enum": ["MEMO_ONLY", "PROMOTED"] },
+        "promotedVoucherId": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memoId", "type", "party", "amount", "dueDate", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "Correction": {
+      "title": "Correction",
+      "description": "Link record connecting original, reversal, and replacement vouchers.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "correctionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "originalVoucherId": { "type": "string", "maxLength": 64 },
+        "reversalVoucherId": { "type": "string", "maxLength": 64 },
+        "newVoucherId": { "type": "string", "maxLength": 64 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "user": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "correctionId", "originalVoucherId", "reversalVoucherId", "newVoucherId", "reason", "timestamp", "user", "createdAt"]
+    },
+    "AuditEntry": {
+      "title": "AuditEntry",
+      "description": "Append-only ledger audit log entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "action": { "type": "string", "maxLength": 80 },
+        "promptId": { "type": "string", "maxLength": 64 },
+        "voucherId": { "type": "string", "maxLength": 64 },
+        "user": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "auditId", "timestamp", "action", "promptId", "voucherId", "user", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserWorkspace" },
+      "description": "Private owner ledger workspace configuration and controls."
+    },
+    "/users/{userId}/parties/{partyId}": {
+      "schema": { "$ref": "Party" },
+      "description": "Owner-scoped counterparties and contact metadata."
+    },
+    "/users/{userId}/vouchers/{voucherId}": {
+      "schema": { "$ref": "Voucher" },
+      "description": "Owner-scoped vouchers."
+    },
+    "/users/{userId}/journal/{lineId}": {
+      "schema": { "$ref": "JournalLine" },
+      "description": "Owner-scoped immutable double-entry journal lines."
+    },
+    "/users/{userId}/pendingTransfers/{transferId}": {
+      "schema": { "$ref": "PendingTransfer" },
+      "description": "Owner-scoped held/pending transfers."
+    },
+    "/users/{userId}/reconciliations/{recId}": {
+      "schema": { "$ref": "Reconciliation" },
+      "description": "Owner-scoped daily cash/bank reconciliation records."
+    },
+    "/users/{userId}/unreconciled/{diffId}": {
+      "schema": { "$ref": "UnreconciledDiff" },
+      "description": "Owner-scoped unresolved or resolved reconciliation differences."
+    },
+    "/users/{userId}/futureMemos/{memoId}": {
+      "schema": { "$ref": "FutureMemo" },
+      "description": "Owner-scoped future due and off-ledger contingent memos."
+    },
+    "/users/{userId}/corrections/{correctionId}": {
+      "schema": { "$ref": "Correction" },
+      "description": "Owner-scoped voucher reversal/correction references."
+    },
+    "/users/{userId}/auditLog/{auditId}": {
+      "schema": { "$ref": "AuditEntry" },
+      "description": "Owner-scoped append-only audit trail."
+    }
+  }
+}

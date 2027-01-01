@@ -559,75 +559,77 @@ function setupLedger() {
     ['EXPENSE', 'Expenses', 'EXPENSE', 'YES']
   ]);
 
-  // Parties (15 debtors, 4 creditors, 6 settled)
+  // Parties (16 debtors, 5 creditors, 5 settled)
   const debtors = [
-    ['P0001', 'PULSAR', 'Pulsar/Dinesh', 'pulsar,dinesh', 50000, 2500, ''],
-    ['P0002', 'RAMA', 'Rama bhaiya', 'rama', 40000, 2000, ''],
-    ['P0003', 'DBL', 'DBL Paver Block Labour', 'dbl,paver,labour', 35000, 0, ''],
-    ['P0004', 'AMIT', 'Amit chacha', 'amit,chacha', 30000, 0, 'Interest TBD'],
-    ['P0005', 'KITTU', 'Kittu', 'kittu', 28000, 2000, 'OVERDUE'],
-    ['P0006', 'AMANU', 'Aman Uddin', 'aman uddin', 27000, 3000, ''],
-    ['P0007', 'BILLU', 'Billu bhaiya', 'billu', 25000, 3000, ''],
-    ['P0008', 'ASHISH', 'Ashish bhaiya', 'ashish', 20000, 2000, ''],
-    ['P0009', 'GOLU', 'Golu bhaiya', 'golu', 20000, 2000, ''],
+    ['P0002', 'RAMA', 'Rama bhaiya', 'rama', 50000, 0, ''],
+    ['P0007', 'BILLU', 'Billu bhaiya', 'billu', 50000, 0, ''],
+    ['P0003', 'DBL', 'DBL Paver Block Labour', 'dbl,paver,labour', 37000, 0, ''],
+    ['P0004', 'AMIT', 'Amit chacha', 'amit,chacha', 30000, 0, 'Mode pending (-₹10k)'],
+    ['P0012', 'ARPIT', 'Arpit', 'arpit', 30000, 0, ''],
+    ['P0005', 'KITTU', 'Kittu', 'kittu', 28000, 0, 'OVERDUE'],
+    ['P0006', 'AMANU', 'Aman Uddin', 'aman uddin', 27000, 0, ''],
+    ['P0008', 'ASHISH', 'Ashish bhaiya', 'ashish', 20000, 0, ''],
+    ['P0009', 'GOLU', 'Golu bhaiya', 'golu', 20000, 0, ''],
     ['P0010', 'RAJAT', 'Rajat', 'rajat', 16700, 0, ''],
-    ['P0011', 'MUKKU', 'Mukku', 'mukku', 10000, 1000, 'OVERDUE'],
-    ['P0012', 'ARPIT', 'Arpit', 'arpit', 9000, 0, ''],
+    ['P0001', 'PULSAR', 'Pulsar/Dinesh', 'pulsar,dinesh,dinesh bhaiya,pulsar bike', 10000, 0, ''],
+    ['P0011', 'MUKKU', 'Mukku', 'mukku', 10000, 0, 'OVERDUE'],
     ['P0013', 'RAHUL', 'Rahul', 'rahul', 8000, 2000, ''],
-    ['P0014', 'MONU', 'Monu bhaiya', 'monu', 5000, 1000, ''],
+    ['P0026', 'SCOOTY', 'Scooty', 'scooty,scooter', 6000, 0, ''],
+    ['P0014', 'MONU', 'Monu bhaiya', 'monu', 5000, 0, ''],
     ['P0015', 'ANUBHAV', 'Anubhav', 'anubhav', 2000, 0, '']
   ];
   const creditors = [
+    ['P0017', 'VISHAL', 'Vishal bhaiya', 'vishal', 160000],
     ['P0016', 'BITTU', 'Bittu', 'bittu', 90000],
-    ['P0017', 'VISHAL', 'Vishal bhaiya', 'vishal', 79950],
+    ['P0019', 'PAPA', 'Papa', 'papa,baba,dad', 40000],
     ['P0018', 'CHITRANSH', 'Chitransh', 'chitransh', 20000],
-    ['P0019', 'PAPA', 'Papa', 'papa,dad', 10000]
+    ['P0025', 'KARM', 'Karm Enterprises', 'karm,karm enterprises', 2000]
   ];
   const settled = [
     ['P0020', 'SOURABH', 'Sourabh rathor', 'sourabh'],
-    ['P0021', 'AMANB', 'Aman bhaiya', 'aman bhaiya'],
+    ['P0021', 'AMANB', 'Aman bhaiya', 'aman bhaiya,aman baba'],
     ['P0022', 'HARSHIT', 'Harshit sahu', 'harshit'],
     ['P0023', 'MAA', 'Maa', 'maa,mom'],
-    ['P0024', 'SONTU', 'Sontu Jain', 'sontu'],
-    ['P0025', 'KARM', 'Karm', 'karm']
+    ['P0024', 'SONTU', 'Sontu Jain', 'sontu']
   ];
 
   const pmRows = [];
-  debtors.forEach(d => pmRows.push([d[0], d[1], d[2], d[3], '', 'Debtor', d[4], 0, d[5], 0, 'Active', d[6], '2026-12-29', '']));
-  creditors.forEach(c => pmRows.push([c[0], c[1], c[2], c[3], '', 'Creditor', 0, c[4], 0, 0, 'Active', '', '2026-12-29', '']));
+  debtors.forEach(d => pmRows.push([d[0], d[1], d[2], d[3], '', 'Debtor', d[4], 0, d[5], 0, 'Active', d[6], '2027-01-01', '']));
+  creditors.forEach(c => pmRows.push([c[0], c[1], c[2], c[3], '', 'Creditor', 0, c[4], 0, 0, 'Active', '', '2027-01-01', '']));
   settled.forEach(s => pmRows.push([s[0], s[1], s[2], s[3], '', 'Both', 0, 0, 0, 0, 'Settled', '', '', 'Settled at ₹0 with history']));
   ss.getSheetByName('Party_Master').getRange(2, 1, pmRows.length, 14).setValues(pmRows);
 
-  // Balanced Opening Voucher dated 2026-12-29
-  const vId = 'V-20261229-0001';
+  // Balanced Opening Voucher dated 2027-01-01
+  const vId = 'V-20270101-0001';
   ss.getSheetByName('Vouchers').appendRow([
-    vId, '2026-12-29', '00:00:00', 'PR-OPENING', 'OPENING', '', '', '',
-    354400, 525650, 20500, 0, '', '', 'POSTED',
-    'Balanced opening balance against Opening Balance Equity',
-    'Amit chacha interest TBD (₹0 confirmed). Memos excluded.',
-    0, 154450, 154450, '', 'NO', '', '', 'OPENING-2026-12-29'
+    vId, '2027-01-01', '00:00:00', 'PR-OPENING', 'OPENING', '', '', '',
+    470400, 661700, 17000, 0, '', '', 'POSTED',
+    'Balanced full ledger summary dated 2027-01-01 against Opening Balance Equity',
+    'Pending: Amit chacha -₹10,000 mode. Off-ledger Bittu 2 Credit Card (₹41,000) & Bittu interest memo (₹2,700) excluded.',
+    0, 158400, 158400, '', 'NO', '', '', 'OPENING-2027-01-01'
   ]);
 
   const jRows = [];
   let lineNo = 0;
   const pushJ = (acct, name, pCode, dr, cr, prin, intr, rem) => {
     lineNo++;
-    jRows.push(['J-' + String(lineNo).padStart(6, '0'), vId, '2026-12-29', '00:00:00', lineNo, acct, name, pCode, dr, cr, prin, intr, 0, '', '', rem, 'POSTED', 'NO', '', 'OPENING-2026-12-29']);
+    jRows.push(['J-' + String(lineNo).padStart(6, '0'), vId, '2027-01-01', '00:00:00', lineNo, acct, name, pCode, dr, cr, prin, intr, 0, '', '', rem, 'POSTED', 'NO', '', 'OPENING-2027-01-01']);
   };
-  debtors.forEach(d => pushJ('DEBTOR_PRIN', d[2] + ' — Principal', d[0], d[4], 0, d[4], 0, 'Opening principal'));
-  debtors.forEach(d => { if (d[5] > 0) pushJ('INT_REC', d[2] + ' — Accrued Interest', d[0], d[5], 0, 0, d[5], 'Opening confirmed interest'); });
-  pushJ('CASH', 'Cash in Hand', '', 5000, 0, 0, 0, 'Opening cash');
-  pushJ('AXIS', 'Axis Bank', '', 1200, 0, 0, 0, 'Opening Axis');
-  pushJ('UCO', 'UCO Bank', '', 2000, 0, 0, 0, 'Opening UCO');
-  creditors.forEach(c => pushJ('CREDITOR_PRIN', c[2] + ' — Payable', c[0], 0, c[4], c[4], 0, 'Opening payable'));
-  pushJ('OBE_EXCL', 'Opening Balance Equity (Excl. Interest)', '', 0, 133950, 0, 0, 'Balanced opening net excl. interest');
-  pushJ('OBE_INT', 'Opening Balance Equity (Confirmed Interest)', '', 0, 20500, 0, 20500, 'Balanced opening confirmed interest');
+  debtors.forEach(d => pushJ('DEBTOR_PRIN', d[2] + ' — Principal', d[0], d[4], 0, d[4], 0, 'Opening principal (01 Jan 2027)'));
+  debtors.forEach(d => { if (d[5] > 0) pushJ('INT_REC', d[2] + ' — Pending Interest', d[0], d[5], 0, 0, d[5], 'Opening pending interest'); });
+  pushJ('INT_REC', 'Tracked Pending Interest (Aggregate)', '', 15000, 0, 0, 15000, 'Carried in aggregate to match ₹17,000 tracked interest');
+  pushJ('CASH', 'Cash in Hand', '', 102500, 0, 0, 0, 'Opening cash');
+  pushJ('AXIS', 'Axis Bank', '', 0, 0, 0, 0, 'Opening Axis');
+  pushJ('UCO', 'UCO Bank', '', 1200, 0, 0, 0, 'Opening UCO');
+  creditors.forEach(c => pushJ('CREDITOR_PRIN', c[2] + ' — Payable', c[0], 0, c[4], c[4], 0, 'Opening payable (01 Jan 2027)'));
+  pushJ('OBE_EXCL', 'Opening Balance Equity (Excl. Interest)', '', 0, 141400, 0, 0, 'Balanced opening net excl. interest');
+  pushJ('OBE_INT', 'Opening Balance Equity (Tracked Interest)', '', 0, 17000, 0, 17000, 'Balanced opening tracked interest');
   ss.getSheetByName('Journal').getRange(2, 1, jRows.length, 20).setValues(jRows);
 
-  // Off-ledger & Future Memos (NO posting)
+  // Future & Off-ledger Memos (NO posting)
   ss.getSheetByName('Future_Memos').getRange(2, 1, 2, 7).setValues([
-    ['MEMO-0001', 'FUTURE_DUE', 'Bittu', 2700, '2027-01-02', 'MEMO_ONLY', 'No accrual on 2026-12-29'],
-    ['MEMO-0002', 'OFF_LEDGER_CONTINGENT', 'Bittu 2 (Credit Card)', 41000, '2027-01-20', 'MEMO_ONLY', 'Billing 2027-01-06; excluded from net position']
+    ['MEMO-0001', 'FUTURE_DUE', 'Bittu', 2700, '2027-01-02', 'MEMO_ONLY', '3%/mo on ₹90,000; covered from Cash in Hand -> ₹99,800 remaining'],
+    ['MEMO-0002', 'OFF_LEDGER_CONTINGENT', 'Bittu 2 Credit Card', 41000, '2027-01-20', 'MEMO_ONLY', 'Billing 06 Jan 2027; expected repayment from Bittu 20 Jan 2027']
   ]);
 
   // Controls
@@ -655,14 +657,14 @@ function setupLedger() {
 function verifyOpeningBalance() {
   const net = NetPositionEngine.calculate();
   const checks = [
-    ['Debtors Principal == 325700', net.debtorsPrincipal === 325700, net.debtorsPrincipal],
-    ['Confirmed Interest == 20500', net.confirmedInterestReceivable === 20500, net.confirmedInterestReceivable],
-    ['Cash == 5000', net.cash === 5000, net.cash],
-    ['Axis == 1200', net.axis === 1200, net.axis],
-    ['UCO == 2000', net.uco === 2000, net.uco],
-    ['Creditors Principal == 199950', net.creditorsPrincipal === 199950, net.creditorsPrincipal],
-    ['Net Excl Interest == 133950', net.netExclInterest === 133950, net.netExclInterest],
-    ['Net Incl Confirmed Interest == 154450', net.netInclConfirmedInterest === 154450, net.netInclConfirmedInterest]
+    ['Debtors Principal == 349700', net.debtorsPrincipal === 349700, net.debtorsPrincipal],
+    ['Tracked Pending Interest == 17000', net.confirmedInterestReceivable === 17000, net.confirmedInterestReceivable],
+    ['Cash == 102500', net.cash === 102500, net.cash],
+    ['Axis == 0', net.axis === 0, net.axis],
+    ['UCO == 1200', net.uco === 1200, net.uco],
+    ['Creditors Principal == 312000', net.creditorsPrincipal === 312000, net.creditorsPrincipal],
+    ['Net Excl Interest == 141400', net.netExclInterest === 141400, net.netExclInterest],
+    ['Net Incl Tracked Interest == 158400', net.netInclConfirmedInterest === 158400, net.netInclConfirmedInterest]
   ];
   const passed = checks.every(c => c[1]);
   Logger.log(JSON.stringify({ passed, checks }, null, 2));

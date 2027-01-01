@@ -1,0 +1,111 @@
+/* Semantic design tokens for Neel (नील) — strict 2D, < 1-2% green (0% across default presets). */
+
+:root {
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-sheet: 1.75rem;
+  --space-unit: 0.25rem;
+}
+
+/* Accent presets — Dark mode (WCAG 2.2 AA verified >= 7.8:1 for action text on accent) */
+[data-accent="neel"] {
+  --color-signal-accent: #5eb8ff;
+  --color-signal-accent-hover: #9cd4ff;
+  --color-signal-action: #041322;
+}
+
+[data-accent="cobalt"] {
+  --color-signal-accent: #7aa7ff;
+  --color-signal-accent-hover: #b2cbff;
+  --color-signal-action: #061128;
+}
+
+[data-accent="indigo"] {
+  --color-signal-accent: #b29eff;
+  --color-signal-accent-hover: #d1c5ff;
+  --color-signal-action: #110a29;
+}
+
+[data-accent="amber"] {
+  --color-signal-accent: #f4b457;
+  --color-signal-accent-hover: #f9d193;
+  --color-signal-action: #1e1202;
+}
+
+[data-accent="berry"] {
+  --color-signal-accent: #ff84b2;
+  --color-signal-accent-hover: #ffb4d1;
+  --color-signal-action: #240613;
+}
+
+/* Accent presets — Light mode (WCAG 2.2 AA verified >= 6.6:1 for action text on accent) */
+.ledger-day[data-accent="neel"],
+[data-theme="light"][data-accent="neel"] {
+  --color-signal-accent: #0b4f8c;
+  --color-signal-accent-hover: #083d6e;
+  --color-signal-action: #fcfdff;
+}
+
+.ledger-day[data-accent="cobalt"],
+[data-theme="light"][data-accent="cobalt"] {
+  --color-signal-accent: #1b45a8;
+  --color-signal-accent-hover: #143482;
+  --color-signal-action: #fcfdff;
+}
+
+.ledger-day[data-accent="indigo"],
+[data-theme="light"][data-accent="indigo"] {
+  --color-signal-accent: #4d36a8;
+  --color-signal-accent-hover: #3b2885;
+  --color-signal-action: #fcfdff;
+}
+
+.ledger-day[data-accent="amber"],
+[data-theme="light"][data-accent="amber"] {
+  --color-signal-accent: #8a4a00;
+  --color-signal-accent-hover: #6d3a00;
+  --color-signal-action: #fffaf2;
+}
+
+.ledger-day[data-accent="berry"],
+[data-theme="light"][data-accent="berry"] {
+  --color-signal-accent: #9e1c52;
+  --color-signal-accent-hover: #7c1440;
+  --color-signal-action: #fff5f9;
+}
+
+@keyframes rta-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Diatom-lattice inspired GPU-only 2D loading skeleton */
+.rta-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-signal-raised);
+}
+
+.rta-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-signal-ink) 8%, transparent),
+    transparent
+  );
+  animation: rta-shimmer 1.35s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rta-skeleton::after {
+    animation: none;
+  }
+}

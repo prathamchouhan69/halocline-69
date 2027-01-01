@@ -92,7 +92,7 @@ export function StatementModal({ statement, onClose }: StatementModalProps) {
       <article className="printable-statement-sheet p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">ṚTA by KARM · Account Statement</p>
+            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Neel (नील) · Account Statement</p>
             <h3 className="text-xl font-semibold text-slate-900 mt-1">{statement.party.canonicalName}</h3>
             <p className="text-xs font-mono text-slate-500 mt-0.5">
               {statement.party.partyCode} · {statement.party.mnemonic} · {statement.party.type}

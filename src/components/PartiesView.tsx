@@ -12,7 +12,15 @@ import {
   updateParty,
 } from '../ledger/engine';
 import { buildAccountPassbook, buildPartyStatement, formatPartyWhatsAppText } from '../ledger/extras';
+import {
+  buildOverdueQueue,
+  computePartyMonthlyInterest,
+  generateDueInterestMemos,
+  getNextDueDate,
+} from '../ledger/upgrades';
 import { FutureMemoRecord, LedgerState, LiquidAccountCode, PartyRecord, VoucherDraft } from '../ledger/types';
+import { trackEvent } from '../lib/analytics';
+import { useToast } from './ui';
 import { DateRangeFilter } from './DateRangeFilter';
 import { StatementModal } from './StatementModal';
 
@@ -36,6 +44,7 @@ function downloadCsv(filename: string, csv: string) {
 }
 
 export function PartiesView({ state, onStateChange, onPromoteDraft, initialSection = 'parties' }: PartiesViewProps) {
+  const { toast } = useToast();
   const [subTab, setSubTab] = useState<SubTab>(initialSection);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'Active' | 'Settled'>('all');
@@ -74,6 +83,12 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
   const [passbookRange, setPassbookRange] = useState<DateRange>({ from: '', to: '' });
   const [statementOpenFor, setStatementOpenFor] = useState<string | null>(null);
   const [waCopiedFor, setWaCopiedFor] = useState<string | null>(null);
+  const [calcPartyCode, setCalcPartyCode] = useState('P0016');
+  const [calcPrincipal, setCalcPrincipal] = useState('90000');
+  const [calcRate, setCalcRate] = useState('3');
+  const [calcDueDay, setCalcDueDay] = useState('2');
+  const [memoFeedback, setMemoFeedback] = useState<string | null>(null);
+  const [copiedReminderId, setCopiedReminderId] = useState<string | null>(null);
 
   const b = computeBalances(state);
   const passbook = buildAccountPassbook(state, passbookAccount, passbookRange);
@@ -634,7 +649,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                             id="tbd-note"
                             value={tbdNote}
                             onChange={(e) => setTbdNote(e.target.value)}
-                            placeholder="e.g. Confirmed via call on 29 Dec"
+                            placeholder="e.g. Confirmed via call on 31 Dec"
                             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
                           />
                         </div>
@@ -933,47 +948,245 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
         </div>
       )}
 
-      {subTab === 'memos' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {state.futureMemos.map((m) => (
-            <div key={m.memoId} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4">
+      {subTab === 'memos' && (() => {
+        const queue = buildOverdueQueue(b.partyBalances, state.futureMemos, state.controls.openingDate);
+        const monthlyAmt = computePartyMonthlyInterest(Number(calcPrincipal), Number(calcRate));
+        const selectedCalcParty = b.partyBalances.find((p) => p.partyCode === calcPartyCode);
+
+        const handleGenerateDueMemos = () => {
+          const generated = generateDueInterestMemos(state, b.partyBalances, state.controls.openingDate);
+          if (generated.length === 0) {
+            const msg = 'All parties with monthly rates already have a due memo for their upcoming cycle.';
+            setMemoFeedback(msg);
+            toast('No new due memos needed right now.', 'info');
+            return;
+          }
+          onStateChange({
+            ...state,
+            futureMemos: [...generated, ...state.futureMemos],
+          });
+          const msg = `Added ${generated.length} draft memo${generated.length === 1 ? '' : 's'} (MEMO_ONLY — nothing posted).`;
+          setMemoFeedback(msg);
+          toast(msg);
+        };
+
+        const handleAddCalcMemo = () => {
+          if (monthlyAmt <= 0) {
+            setMemoFeedback('Enter a valid principal and monthly interest rate first.');
+            toast('Enter a valid principal and rate first.', 'error');
+            return;
+          }
+          const dueDayNum = Math.max(1, Math.min(31, Number(calcDueDay) || 1));
+          const dueDate = getNextDueDate(state.controls.openingDate, dueDayNum);
+          const memoId = `MEMO-${String(state.futureMemos.length + 1).padStart(4, '0')}`;
+          const partyName = selectedCalcParty?.canonicalName || 'Interest Memo';
+          const newMemo: FutureMemoRecord = {
+            memoId,
+            type: 'FUTURE_DUE',
+            party: partyName,
+            amount: monthlyAmt,
+            dueDate,
+            status: 'MEMO_ONLY',
+            notes: `Calculator memo (${calcRate}%/mo on ${formatINR(Number(calcPrincipal))}). Never auto-posts.`,
+          };
+          onStateChange({
+            ...state,
+            futureMemos: [newMemo, ...state.futureMemos],
+          });
+          setMemoFeedback(`Created ${memoId} for ${partyName} (${formatINR(monthlyAmt)} due ${dueDate}).`);
+          toast(`Added ${memoId} for ${partyName}`);
+        };
+
+        const handleCopyReminder = async (id: string, text: string) => {
+          try {
+            await navigator.clipboard.writeText(text);
+            setCopiedReminderId(id);
+            trackEvent('reminder_copied');
+            toast('WhatsApp reminder copied!');
+            setTimeout(() => setCopiedReminderId((cur) => (cur === id ? null : cur)), 2000);
+          } catch {
+            setMemoFeedback('Clipboard unavailable — copy from party statement instead.');
+            toast('Clipboard unavailable.', 'error');
+          }
+        };
+
+        return (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
               <div>
-                <div className="text-xs font-mono text-slate-500">
-                  {m.memoId} · {m.type === 'FUTURE_DUE' ? 'Future Due Memo' : 'Off-Ledger Contingent'}
-                </div>
-                <div className="flex items-baseline justify-between gap-2 mt-1">
-                  <h3 className="text-base font-semibold text-slate-900">{m.party}</h3>
-                  <span className="text-lg font-mono tabular-nums font-semibold text-slate-900">{formatINR(m.amount)}</span>
-                </div>
-                <div className="text-xs text-slate-600 mt-2">
-                  {m.billingDate ? `Billing ${m.billingDate} · ` : ''}Due {m.dueDate} ·{' '}
-                  {m.status === 'PROMOTED' ? 'Promoted into ledger' : 'Excluded from net position'}
-                </div>
-                <p className="text-xs text-slate-500 mt-2">{m.notes}</p>
+                <h2 className="text-base font-semibold text-slate-900">Collections &amp; Due Memos</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  All memos and reminders stay off-ledger until you explicitly promote and confirm them.
+                </p>
               </div>
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                {m.status === 'PROMOTED' ? (
-                  <span className="text-xs font-mono font-semibold text-emerald-700">
-                    Promoted · {m.promotedVoucherId}
-                  </span>
-                ) : (
-                  <>
-                    <span className="text-[11px] text-slate-500">Never auto-posts</span>
-                    <button
-                      type="button"
-                      onClick={() => handlePromoteMemo(m)}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                    >
-                      Promote to Draft
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </button>
-                  </>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={handleGenerateDueMemos}
+                className="min-h-[38px] rounded-lg bg-[#0f5132] px-3.5 text-xs font-semibold text-white hover:bg-[#0c4128] cursor-pointer"
+              >
+                Generate monthly due memos
+              </button>
             </div>
-          ))}
-        </div>
-      )}
+
+            {memoFeedback && (
+              <p role="status" className="rounded-lg border border-emerald-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800">
+                {memoFeedback}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900">Collection &amp; reminder queue</h3>
+                  <span className="text-xs font-mono text-slate-500">{queue.length} items</span>
+                </div>
+                {queue.length === 0 ? (
+                  <p className="text-xs text-slate-500">No overdue parties or upcoming due memos.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {queue.map((item) => (
+                      <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-slate-900">{item.title}</div>
+                          <div className={`mt-0.5 ${item.urgency === 'high' ? 'text-red-700 font-medium' : item.urgency === 'medium' ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
+                            {item.subtitle}
+                          </div>
+                        </div>
+                        <span className="font-mono font-semibold text-slate-900">{formatINR(item.amount)}</span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyReminder(item.id, item.reminderText)}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          {copiedReminderId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedReminderId === item.id ? 'Copied' : 'Copy WA'}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                <h3 className="text-sm font-semibold text-slate-900">Monthly interest calculator</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <select
+                    aria-label="Calculator party"
+                    value={calcPartyCode}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      setCalcPartyCode(code);
+                      const found = b.partyBalances.find((p) => p.partyCode === code);
+                      if (found) {
+                        const base = found.principalPayable > 0 ? found.principalPayable : found.principalReceivable;
+                        if (base > 0) setCalcPrincipal(String(base));
+                        if (found.interestRateMonthly) setCalcRate(String(found.interestRateMonthly));
+                        if (found.dueDay) setCalcDueDay(String(found.dueDay));
+                      }
+                    }}
+                    className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-2.5 text-slate-900 sm:col-span-2"
+                  >
+                    {b.partyBalances.filter((p) => p.status === 'Active').map((p) => (
+                      <option key={p.partyCode} value={p.partyCode}>
+                        {p.canonicalName} ({p.type})
+                      </option>
+                    ))}
+                  </select>
+                  <label className="space-y-1 text-slate-600">
+                    <span>Principal (₹)</span>
+                    <input
+                      type="number"
+                      value={calcPrincipal}
+                      onChange={(e) => setCalcPrincipal(e.target.value)}
+                      className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-2.5 font-mono text-slate-900"
+                    />
+                  </label>
+                  <label className="space-y-1 text-slate-600">
+                    <span>Monthly rate (%)</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={calcRate}
+                      onChange={(e) => setCalcRate(e.target.value)}
+                      className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-2.5 font-mono text-slate-900"
+                    />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs">
+                  <div>
+                    <div className="text-slate-500">Monthly interest</div>
+                    <div className="text-base font-mono font-semibold text-slate-900">{formatINR(monthlyAmt)}</div>
+                  </div>
+                  <div className="text-right font-mono text-slate-600">
+                    <div>3 mo: {formatINR(round2(monthlyAmt * 3))}</div>
+                    <div>12 mo: {formatINR(round2(monthlyAmt * 12))}</div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+                    <span>Due day</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="31"
+                      value={calcDueDay}
+                      onChange={(e) => setCalcDueDay(e.target.value)}
+                      className="min-h-[36px] w-16 rounded-lg border border-slate-300 bg-white px-2 font-mono text-slate-900"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddCalcMemo}
+                    className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Add as Due Memo
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {state.futureMemos.map((m) => (
+                <div key={m.memoId} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-mono text-slate-500">
+                      {m.memoId} · {m.type === 'FUTURE_DUE' ? 'Future Due Memo' : 'Off-Ledger Contingent'}
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 mt-1">
+                      <h3 className="text-base font-semibold text-slate-900">{m.party}</h3>
+                      <span className="text-lg font-mono tabular-nums font-semibold text-slate-900">{formatINR(m.amount)}</span>
+                    </div>
+                    <div className="text-xs text-slate-600 mt-2">
+                      {m.billingDate ? `Billing ${m.billingDate} · ` : ''}Due {m.dueDate} ·{' '}
+                      {m.status === 'PROMOTED' ? 'Promoted into ledger' : 'Excluded from net position'}
+                    </div>
+                    <p className="text-xs text-slate-500 mt-2">{m.notes}</p>
+                  </div>
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    {m.status === 'PROMOTED' ? (
+                      <span className="text-xs font-mono font-semibold text-emerald-700">
+                        Promoted · {m.promotedVoucherId}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-[11px] text-slate-500">Never auto-posts</span>
+                        <button
+                          type="button"
+                          onClick={() => handlePromoteMemo(m)}
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        >
+                          Promote to Draft
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {subTab === 'audit' && (
         <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">

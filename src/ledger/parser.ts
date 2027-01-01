@@ -746,7 +746,7 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     error: {
       code: 'UNPARSEABLE_PROMPT',
       message:
-        'Could not match a known party or valid amount. Try e.g. "29/12 R Amit 12000 C P10000 I2000", "5000 Billu C", "E 650 diesel cash", or use Parse with Gemini.',
+        'Could not match a known party or valid amount. Try e.g. "31/12 R Amit 12000 C P10000 I2000", "5000 Billu C", "E 650 diesel cash", or use Parse with Gemini.',
     },
     engine: 'shorthand',
   };

@@ -45,7 +45,7 @@ export function ScriptVaultView() {
   const handleDownloadBundle = () => {
     const bundle = JSON.stringify(
       {
-        name: 'ṚTA by KARM Google Apps Script Bundle',
+        name: 'Neel Google Apps Script Bundle',
         fileCount: ALL_FILES.length,
         files: ALL_FILES.map((f) => ({ filename: f.filename, category: f.category, content: f.code })),
       },

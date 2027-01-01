@@ -13,6 +13,10 @@ import {
   type SavedTemplate,
 } from '../ledger/extras';
 import { applyClarificationAnswer, parseShorthandPrompt } from '../ledger/parser';
+import { looksLikeBankSms, parseBankSmsToDraft } from '../ledger/upgrades';
+import { trackEvent } from '../lib/analytics';
+import { ConfettiBurst, useToast } from './ui';
+import { getCurrentIdToken } from '../services/googleAuth';
 import {
   ClarificationQuestion,
   DraftSplit,
@@ -48,7 +52,7 @@ const EDITABLE_MODES: Array<{ value: Exclude<NonNullable<VoucherDraft['mode']>, 
 ];
 
 const EXAMPLE_PROMPTS: Array<{ label: string; prompt: string }> = [
-  { label: 'Split R (Amit)', prompt: '29/12 R Amit 12000 C P10000 I2000' },
+  { label: 'Split R (Amit)', prompt: '31/12 R Amit 12000 C P10000 I2000' },
   { label: 'Ambiguous (Billu)', prompt: '5000 Billu C' },
   { label: 'Pass-through (Papa)', prompt: '10000 Papa through Anubhav by Axis' },
   { label: 'Paid Papa (UCO)', prompt: 'Paid Papa 10000 by UCO' },
@@ -92,6 +96,109 @@ export function EntryView({
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const [quickFormOpen, setQuickFormOpen] = useState(false);
+  const [qfMode, setQfMode] = useState<'R' | 'P' | 'G' | 'E' | 'T'>('R');
+  const [qfParty, setQfParty] = useState('');
+  const [qfAmount, setQfAmount] = useState('');
+  const [qfSource, setQfSource] = useState<LiquidAccountCode>('UCO');
+  const [qfDest, setQfDest] = useState<LiquidAccountCode>('CASH');
+  const [qfCategory, setQfCategory] = useState(state.categories[0] || 'Fuel');
+  const [qfNote, setQfNote] = useState('');
+  const [confettiKey, setConfettiKey] = useState(0);
+  const draftSectionRef = useRef<HTMLElement>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (draft && !question) {
+      const t = window.setTimeout(() => {
+        draftSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+      return () => window.clearTimeout(t);
+    }
+  }, [draft, question]);
+
+  const handleParseSms = () => {
+    const res = parseBankSmsToDraft(prompt, state);
+    if (!res.ok || !res.draft) {
+      setErrorMsg(res.error || 'Could not parse SMS.');
+      return;
+    }
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setQuestion(null);
+    setQaHistory([]);
+    setDraft(res.draft);
+    setParseEngine('shorthand');
+    setEditing(!res.draft.partyCode && res.draft.mode !== 'E');
+    setAckNet(false);
+    setAckNeg(false);
+    trackEvent('sms_parsed');
+    toast('SMS parsed — review draft before posting.', 'info');
+  };
+
+  const handleQuickFormPreview = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = round2(Number(qfAmount));
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setErrorMsg('Enter a valid positive amount in Quick Entry.');
+      return;
+    }
+    const party = qfParty ? state.parties.find((p) => p.partyCode === qfParty) : null;
+    if ((qfMode === 'R' || qfMode === 'P' || qfMode === 'G') && !party) {
+      setErrorMsg('Select a party for Received / Paid / Given.');
+      return;
+    }
+    if (qfMode === 'T' && qfSource === qfDest) {
+      setErrorMsg('Choose two different accounts for a transfer.');
+      return;
+    }
+    const nextDraft: VoucherDraft = {
+      draftId: `QF-${Date.now()}`,
+      rawPrompt: qfNote.trim() || `Quick ${qfMode} ${amt} ${party?.canonicalName || qfCategory}`,
+      mode: qfMode,
+      date: state.controls.openingDate || new Date().toISOString().slice(0, 10),
+      partyCode: party?.partyCode || null,
+      partyName: party?.canonicalName || null,
+      fromPartyCode: null,
+      toPartyCode: null,
+      amount: amt,
+      source: qfSource,
+      destination: qfMode === 'T' ? qfDest : null,
+      splits: [
+        qfMode === 'E'
+          ? { kind: 'EXPENSE', amount: amt, category: qfCategory }
+          : qfMode === 'T'
+            ? { kind: 'TRANSFER', amount: amt }
+            : { kind: 'PRINCIPAL', amount: amt },
+      ],
+      remark:
+        qfNote.trim() ||
+        (qfMode === 'T'
+          ? `Transfer ${qfSource} → ${qfDest}`
+          : qfMode === 'E'
+            ? `${qfCategory} expense (${qfSource})`
+            : `${qfMode === 'R' ? 'Received from' : qfMode === 'P' ? 'Paid to' : 'Given to'} ${party?.canonicalName}`),
+      voucherModes: [qfMode],
+      passThrough: null,
+      reference: 'QUICK-FORM',
+      originalVoucherId: null,
+      closeCounts: null,
+      netPositionWarning: null,
+      missingFields: [],
+    };
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setQuestion(null);
+    setQaHistory([]);
+    setDraft(nextDraft);
+    setParseEngine('shorthand');
+    setEditing(false);
+    setAckNet(false);
+    setAckNeg(false);
+    setQuickFormOpen(false);
+    trackEvent('quick_entry_used');
+    toast('Draft ready — review & tap Confirm.', 'info');
+  };
 
   useEffect(() => {
     return () => {
@@ -346,9 +453,17 @@ export function EntryView({
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
+      const idToken = await getCurrentIdToken();
+      if (!idToken) {
+        setErrorMsg('Sign in with Google (top-right Local ledger button) to use Gemini parsing, or use Parse Shorthand offline.');
+        return;
+      }
       const resp = await fetch('/api/parse', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
           prompt: trimmed,
           today: state.controls.openingDate,
@@ -418,12 +533,20 @@ export function EntryView({
       return;
     }
     onStateChange(result.state);
+    trackEvent('entry_posted', { mode: draft.mode || 'unknown' });
+    setConfettiKey((k) => k + 1);
     if (result.voucherId) {
-      setSuccessMsg(`Posted ${result.voucherId} · Journal balanced and dashboard refreshed.`);
+      const msg = `Posted ${result.voucherId} · Journal balanced and dashboard refreshed.`;
+      setSuccessMsg(msg);
+      toast(`Posted ${result.voucherId} — ledger balanced!`);
     } else if (result.transferId) {
-      setSuccessMsg(`Saved pending transfer ${result.transferId} · Zero balance effect until finalized.`);
+      const msg = `Saved pending transfer ${result.transferId} · Zero balance effect until finalized.`;
+      setSuccessMsg(msg);
+      toast(`Pending transfer ${result.transferId} saved.`, 'info');
     } else if (result.recResults) {
-      setSuccessMsg(`Daily close recorded · ${result.recResults}`);
+      const msg = `Daily close recorded · ${result.recResults}`;
+      setSuccessMsg(msg);
+      toast('Daily close recorded!');
     }
     setPrompt('');
     resetComposer();
@@ -443,16 +566,17 @@ export function EntryView({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <ConfettiBurst fireKey={confettiKey} />
       {/* Left column: fast entry composer */}
       <div className="lg:col-span-7 space-y-5">
         <section className="relative isolate overflow-hidden rounded-2xl border border-signal-line bg-linear-to-br from-signal-hero to-signal-panel p-4 sm:p-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-            <div>
-              <p className="mb-1 text-sm font-semibold text-signal-brass">01 / Compose</p>
-              <h2 className="text-[clamp(1.5rem,4vw,2rem)] font-semibold tracking-tight text-signal-ink">What moved?</h2>
-              <p className="mt-1 text-base text-signal-muted">Write one line. Review the draft before anything posts.</p>
+          <div className="mb-3 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-signal-accent">Fast entry · INR</p>
+              <span className="text-xs text-signal-muted">Review before posting</span>
             </div>
-            <span className="rounded-full border border-signal-line px-3 py-1 font-mono text-sm text-signal-muted">INR</span>
+            <h2 className="text-[clamp(1.5rem,4vw,2rem)] font-semibold tracking-tight text-signal-ink">What moved?</h2>
+            <p className="text-base text-signal-muted">Write one line, paste a bank/UPI SMS, or use Quick form.</p>
           </div>
 
           <label htmlFor="entry-prompt" className="sr-only">
@@ -470,12 +594,151 @@ export function EntryView({
                 handleParseShorthand();
               }
             }}
-            placeholder="e.g. R 2500 client cash"
+            placeholder="e.g. R 2500 client cash — or paste a bank/UPI SMS"
             className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3.5 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0f5132] focus:outline-none focus:ring-2 focus:ring-[#0f5132]/15 font-mono"
           />
+          {looksLikeBankSms(prompt) && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-signal-cyan/40 bg-slate-50 px-3 py-2 text-xs text-slate-800">
+              <span>Bank / UPI SMS detected. Review as a draft before posting.</span>
+              <button
+                type="button"
+                onClick={handleParseSms}
+                className="min-h-[34px] rounded-md bg-signal-accent px-3 font-semibold text-signal-action hover:bg-signal-accent-hover cursor-pointer"
+              >
+                Parse as SMS
+              </button>
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Shorthand modes">
             {SHORTCUTS.map(mode => <button type="button" key={mode.code} onClick={() => useShortcut(mode.code, true)} aria-label={`${mode.code}: ${mode.label}`} title={mode.label} className="min-h-12 min-w-12 rounded-xl border border-signal-line bg-signal-panel px-2 font-mono text-sm font-medium text-signal-accent hover:bg-signal-raised motion-safe:active:scale-95">{mode.code}</button>)}
+            <button
+              type="button"
+              aria-expanded={quickFormOpen}
+              onClick={() => setQuickFormOpen(v => !v)}
+              className="min-h-12 rounded-xl border border-signal-line bg-signal-raised px-3 text-xs font-semibold text-signal-ink hover:border-signal-accent cursor-pointer"
+            >
+              {quickFormOpen ? 'Hide quick form' : 'Quick form'}
+            </button>
           </div>
+          {quickFormOpen && (
+            <form onSubmit={handleQuickFormPreview} className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {([
+                  ['R', 'Received'],
+                  ['P', 'Paid'],
+                  ['G', 'Given'],
+                  ['E', 'Expense'],
+                  ['T', 'Transfer'],
+                ] as const).map(([code, label]) => (
+                  <button
+                    key={code}
+                    type="button"
+                    aria-pressed={qfMode === code}
+                    onClick={() => setQfMode(code)}
+                    className={`min-h-[36px] rounded-lg border px-3 text-xs font-semibold cursor-pointer ${
+                      qfMode === code
+                        ? 'border-signal-accent bg-signal-accent text-signal-action'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {qfMode !== 'T' && qfMode !== 'E' ? (
+                  <select
+                    aria-label="Party"
+                    value={qfParty}
+                    onChange={(e) => setQfParty(e.target.value)}
+                    className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
+                  >
+                    <option value="">Select party…</option>
+                    {state.parties
+                      .filter((p) => (qfMode === 'P' ? p.type !== 'Debtor' : true))
+                      .slice()
+                      .sort((a, b) => (a.status === b.status ? a.canonicalName.localeCompare(b.canonicalName) : a.status === 'Active' ? -1 : 1))
+                      .map((p) => (
+                        <option key={p.partyCode} value={p.partyCode}>
+                          {p.canonicalName} ({p.type}{p.status === 'Settled' ? ' · Settled' : ''})
+                        </option>
+                      ))}
+                  </select>
+                ) : qfMode === 'E' ? (
+                  <select
+                    aria-label="Expense category"
+                    value={qfCategory}
+                    onChange={(e) => setQfCategory(e.target.value)}
+                    className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
+                  >
+                    {state.categories.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <select
+                    aria-label="Transfer destination"
+                    value={qfDest}
+                    onChange={(e) => setQfDest(e.target.value as LiquidAccountCode)}
+                    className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
+                  >
+                    <option value="CASH">To Cash</option>
+                    <option value="AXIS">To Axis Bank</option>
+                    <option value="UCO">To UCO Bank</option>
+                  </select>
+                )}
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  inputMode="decimal"
+                  aria-label="Amount in INR"
+                  placeholder="Amount (₹)"
+                  value={qfAmount}
+                  onChange={(e) => setQfAmount(e.target.value)}
+                  className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-mono text-slate-900"
+                />
+                <select
+                  aria-label="Account"
+                  value={qfSource}
+                  onChange={(e) => setQfSource(e.target.value as LiquidAccountCode)}
+                  className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
+                >
+                  <option value="UCO">{qfMode === 'T' ? 'From UCO Bank' : 'UCO Bank'}</option>
+                  <option value="AXIS">{qfMode === 'T' ? 'From Axis Bank' : 'Axis Bank'}</option>
+                  <option value="CASH">{qfMode === 'T' ? 'From Cash' : 'Cash in Hand'}</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5" aria-label="Quick amount presets">
+                {[100, 500, 1000, 2000, 5000].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setQfAmount(String(amt))}
+                    className="min-h-9 rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    +₹{amt.toLocaleString('en-IN')}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  aria-label="Optional remark"
+                  placeholder="Optional remark"
+                  value={qfNote}
+                  onChange={(e) => setQfNote(e.target.value)}
+                  className="min-h-[40px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[40px] rounded-lg bg-[#0f5132] px-4 text-sm font-semibold text-white hover:bg-[#0c4128] cursor-pointer"
+                >
+                  Preview Draft
+                </button>
+              </div>
+            </form>
+          )}
           {recentParties.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-signal-muted">Recent parties</span>{recentParties.map(party => <button type="button" key={party.partyCode} onClick={() => useShortcut(party.mnemonic || party.partyCode)} className="min-h-12 rounded-lg border border-signal-line px-3 hover:bg-signal-raised">{party.canonicalName}</button>)}</div>}
 
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
@@ -692,7 +955,7 @@ export function EntryView({
 
         {/* Compact double-entry preview card */}
         {draft && !question && preview && (
-          <section className="rounded-2xl border border-dashed border-signal-line bg-signal-panel p-5 motion-safe:animate-[ledger-arrive_320ms_ease-out]">
+          <section ref={draftSectionRef} className="rounded-2xl border border-dashed border-signal-line bg-signal-panel p-5 motion-safe:animate-[ledger-arrive_320ms_ease-out]">
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-slate-200">
               <div>
                 <h3 className="text-base font-semibold text-slate-900">

@@ -1,14 +1,98 @@
 import express from 'express';
+import crypto from 'crypto';
+import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
-import { GEMINI_RESPONSE_SCHEMA, GEMINI_SYSTEM_PROMPT } from './src/ledger/geminiPrompt';
+import { GEMINI_RESPONSE_SCHEMA, GEMINI_SYSTEM_PROMPT } from './src/ledger/geminiPrompt.ts';
 
 dotenv.config();
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
+
+let FIREBASE_PROJECT_ID = '';
+try {
+  const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+  const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) as { projectId?: string };
+  if (typeof raw.projectId === 'string') FIREBASE_PROJECT_ID = raw.projectId.trim();
+} catch {
+  FIREBASE_PROJECT_ID = '';
+}
+
+const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+let jwksCache: { expiresAt: number; keys: Map<string, crypto.KeyObject> } = { expiresAt: 0, keys: new Map() };
+
+async function getFirebasePublicKey(kid: string): Promise<crypto.KeyObject | null> {
+  const now = Date.now();
+  if (now >= jwksCache.expiresAt || !jwksCache.keys.has(kid)) {
+    const resp = await fetch(JWKS_URL);
+    if (!resp.ok) throw new Error('Unable to fetch Firebase public keys.');
+    const cacheControl = resp.headers.get('cache-control') || '';
+    const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+    const maxAgeMs = maxAgeMatch ? Math.min(Number(maxAgeMatch[1]) * 1000, 6 * 3600_000) : 3600_000;
+    const body = (await resp.json()) as { keys?: Array<Record<string, unknown>> };
+    const next = new Map<string, crypto.KeyObject>();
+    for (const jwk of body.keys || []) {
+      if (typeof jwk.kid === 'string') {
+        next.set(jwk.kid, crypto.createPublicKey({ key: jwk as unknown as crypto.JsonWebKey, format: 'jwk' }));
+      }
+    }
+    jwksCache = { expiresAt: now + maxAgeMs, keys: next };
+  }
+  return jwksCache.keys.get(kid) || null;
+}
+
+function decodeBase64UrlJson<T>(segment: string): T | null {
+  try {
+    return JSON.parse(Buffer.from(segment, 'base64url').toString('utf-8')) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function verifyFirebaseIdToken(authHeader: string | undefined): Promise<{ uid: string; email?: string } | null> {
+  if (!FIREBASE_PROJECT_ID || !authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [headerB64, payloadB64, sigB64] = parts;
+  const header = decodeBase64UrlJson<{ alg?: string; kid?: string }>(headerB64);
+  const payload = decodeBase64UrlJson<{
+    iss?: string;
+    aud?: string;
+    sub?: string;
+    exp?: number;
+    iat?: number;
+    email?: string;
+    email_verified?: boolean;
+  }>(payloadB64);
+  if (!header || !payload || header.alg !== 'RS256' || !header.kid) return null;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
+    payload.aud !== FIREBASE_PROJECT_ID ||
+    typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128 ||
+    typeof payload.exp !== 'number' || payload.exp <= nowSec ||
+    typeof payload.iat !== 'number' || payload.iat > nowSec + 300 ||
+    payload.email_verified !== true
+  ) {
+    return null;
+  }
+
+  const key = await getFirebasePublicKey(header.kid);
+  if (!key) return null;
+  const verified = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${headerB64}.${payloadB64}`),
+    key,
+    Buffer.from(sigB64, 'base64url'),
+  );
+  if (!verified) return null;
+  return { uid: payload.sub, email: payload.email };
+}
 
 // Lightweight per-IP sliding-window rate limiter for /api/parse
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -77,7 +161,26 @@ async function startServer() {
   });
 
   app.post('/api/parse', async (req, res) => {
-    const limit = checkParseRateLimit(getClientIp(req));
+    let caller: { uid: string; email?: string } | null = null;
+    try {
+      caller = await verifyFirebaseIdToken(req.headers.authorization);
+    } catch {
+      caller = null;
+    }
+    if (!caller) {
+      res.status(401).json({
+        status: 'invalid',
+        draft: null,
+        question: null,
+        error: {
+          code: 'AUTH_REQUIRED',
+          message: 'Sign in with Google (Sync & AI button in the top bar) to use Gemini parsing, or use Parse Shorthand offline.',
+        },
+      });
+      return;
+    }
+
+    const limit = checkParseRateLimit(`${caller.uid}:${getClientIp(req)}`);
     if (!limit.allowed) {
       res.setHeader('Retry-After', String(limit.retryAfterSec));
       res.status(429).json({

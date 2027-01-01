@@ -16,26 +16,26 @@ import { parseShorthandPrompt } from './parser';
 
 test('account passbook tracks opening balance, inflows, outflows, and running balance across dates', () => {
   let state = createInitialLedgerState();
-  const parsed = parseShorthandPrompt('30/12 R Amit 5000 C', state);
+  const parsed = parseShorthandPrompt('01/01 R Amit 5000 C', state);
   assert.equal(parsed.status, 'complete');
   assert.ok(parsed.draft);
-  const posted = postDraft(parsed.draft, state, { rawPrompt: '30/12 R Amit 5000 C' });
+  const posted = postDraft({ ...parsed.draft, date: '2027-01-02' }, state, { rawPrompt: '01/01 R Amit 5000 C' });
   assert.equal(posted.ok, true);
   state = posted.state;
 
   const full = buildAccountPassbook(state, 'CASH');
   assert.equal(full.entries.length, 2);
   assert.equal(full.openingBalance, 0);
-  assert.equal(full.totalIn, 10000);
+  assert.equal(full.totalIn, 107500);
   assert.equal(full.totalOut, 0);
-  assert.equal(full.closingBalance, 10000);
-  assert.equal(full.entries[1].runningBalance, 10000);
+  assert.equal(full.closingBalance, 107500);
+  assert.equal(full.entries[1].runningBalance, 107500);
 
-  const filtered = buildAccountPassbook(state, 'CASH', { from: '2026-12-30', to: '2026-12-30' });
+  const filtered = buildAccountPassbook(state, 'CASH', { from: '2027-01-02', to: '2027-01-02' });
   assert.equal(filtered.entries.length, 1);
-  assert.equal(filtered.openingBalance, 5000);
+  assert.equal(filtered.openingBalance, 102500);
   assert.equal(filtered.totalIn, 5000);
-  assert.equal(filtered.closingBalance, 10000);
+  assert.equal(filtered.closingBalance, 107500);
 });
 
 test('party statement and WhatsApp summary include balances and TBD interest warning accurately', () => {
@@ -152,20 +152,20 @@ test('buildDailyNetTrend and buildMonthlyPnL derive figures strictly from Journa
   let state = createInitialLedgerState();
   const openTrend = buildDailyNetTrend(state);
   assert.equal(openTrend.length, 1);
-  assert.equal(openTrend[0].date, '2026-12-29');
-  assert.equal(openTrend[0].netInclConfirmedInterest, 154450);
+  assert.equal(openTrend[0].date, '2027-01-01');
+  assert.equal(openTrend[0].netInclConfirmedInterest, 158400);
 
   // Post a next-day split receipt (P10000 + I2000) and a fuel expense (E500)
-  const r = parseShorthandPrompt('30/12 R Amit 12000 C P10000 I2000', state);
+  const r = parseShorthandPrompt('02/01 R Amit 12000 C P10000 I2000', state);
   assert.equal(r.status, 'complete');
-  const rPost = postDraft(r.draft!, state, { rawPrompt: '30/12 R Amit 12000 C P10000 I2000' });
+  const rPost = postDraft({ ...r.draft!, date: '2027-01-02' }, state, { rawPrompt: '02/01 R Amit 12000 C P10000 I2000' });
   assert.equal(rPost.ok, true);
   state = rPost.state;
 
-  const e = parseShorthandPrompt('30/12 E 500 Fuel cash', state);
+  const e = parseShorthandPrompt('02/01 E 500 Fuel cash', state);
   assert.equal(e.status, 'complete');
-  const ePost = postDraft(e.draft!, state, {
-    rawPrompt: '30/12 E 500 Fuel cash',
+  const ePost = postDraft({ ...e.draft!, date: '2027-01-02' }, state, {
+    rawPrompt: '02/01 E 500 Fuel cash',
     acknowledgeNetDecrease: true,
   });
   assert.equal(ePost.ok, true);
@@ -173,15 +173,16 @@ test('buildDailyNetTrend and buildMonthlyPnL derive figures strictly from Journa
 
   const trend = buildDailyNetTrend(state);
   assert.equal(trend.length, 2);
-  assert.equal(trend[0].netInclConfirmedInterest, 154450);
-  assert.equal(trend[1].netInclConfirmedInterest, 155950); // +2000 interest income - 500 expense
+  assert.equal(trend[0].netInclConfirmedInterest, 158400);
+  assert.equal(trend[1].netInclConfirmedInterest, 159900); // +2000 interest income - 500 expense
 
   const pnl = buildMonthlyPnL(state);
   assert.equal(pnl.length, 1);
-  assert.equal(pnl[0].month, '2026-12');
-  assert.equal(pnl[0].interestIncome, 2000);
-  assert.equal(pnl[0].operatingExpenses, 500);
-  assert.equal(pnl[0].netOperatingResult, 1500);
-  assert.equal(pnl[0].equityInterestAdjustments, 20500);
+  const jan = pnl.find((p) => p.month === '2027-01');
+  assert.ok(jan);
+  assert.equal(jan.equityInterestAdjustments, 17000);
+  assert.equal(jan.interestIncome, 2000);
+  assert.equal(jan.operatingExpenses, 500);
+  assert.equal(jan.netOperatingResult, 1500);
 });
 

@@ -13,6 +13,7 @@ import { User } from 'firebase/auth';
 import {
   clearCachedSheetsToken,
   initGoogleAuth,
+  signInWithGoogleAccount,
   signInWithGoogleSheets,
   signOutGoogleSheets,
 } from '../services/googleAuth';
@@ -34,6 +35,8 @@ import {
 } from '../ledger/extras';
 import { LedgerState } from '../ledger/types';
 
+export type CloudSyncStatus = 'local' | 'checking' | 'ready' | 'syncing' | 'synced' | 'error';
+
 interface SheetsSyncModalProps {
   open: boolean;
   onClose: () => void;
@@ -41,6 +44,12 @@ interface SheetsSyncModalProps {
   onReplaceState: (next: LedgerState) => void;
   linkedSheet: LinkedSheetMeta | null;
   onLinkedSheetChange: (meta: LinkedSheetMeta | null) => void;
+  cloudStatus: CloudSyncStatus;
+  cloudLastSyncedAt: string | null;
+  cloudExists: boolean;
+  cloudError: string | null;
+  onCloudPush: () => Promise<{ ok: boolean; message: string }>;
+  onCloudPull: () => Promise<{ ok: boolean; message: string }>;
 }
 
 export function SheetsSyncModal({
@@ -50,6 +59,12 @@ export function SheetsSyncModal({
   onReplaceState,
   linkedSheet,
   onLinkedSheetChange,
+  cloudStatus,
+  cloudLastSyncedAt,
+  cloudExists,
+  cloudError,
+  onCloudPush,
+  onCloudPull,
 }: SheetsSyncModalProps) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -57,13 +72,13 @@ export function SheetsSyncModal({
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sheetInput, setSheetInput] = useState(linkedSheet?.spreadsheetId || '');
-  const [newSheetTitle, setNewSheetTitle] = useState('RTA by KARM (Master)');
-  const [confirmAction, setConfirmAction] = useState<'push' | 'pull' | null>(null);
+  const [newSheetTitle, setNewSheetTitle] = useState('Neel Ledger (Master)');
+  const [confirmAction, setConfirmAction] = useState<'push' | 'pull' | 'cloud-pull' | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupValidationResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
-  const confirmActionRef = useRef<'push' | 'pull' | null>(null);
+  const confirmActionRef = useRef<'push' | 'pull' | 'cloud-pull' | null>(null);
   confirmActionRef.current = confirmAction;
 
   useEffect(() => {
@@ -110,6 +125,43 @@ export function SheetsSyncModal({
       kind: 'err',
       text: err instanceof Error ? err.message : 'Google Sheets request failed.',
     });
+  };
+
+  const handleCloudSignIn = async () => {
+    setBusy('cloud-signin');
+    setNotice(null);
+    try {
+      const signedInUser = await signInWithGoogleAccount();
+      setUser(signedInUser);
+      setNotice({ kind: 'ok', text: `Signed in as ${signedInUser.email || 'Google account'}. Cloud sync and Gemini parsing are now unlocked.` });
+    } catch (err) {
+      handleAuthError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleCloudPushClick = async () => {
+    setBusy('cloud-push');
+    setNotice(null);
+    try {
+      const res = await onCloudPush();
+      setNotice({ kind: res.ok ? 'ok' : 'err', text: res.message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleCloudPullConfirmed = async () => {
+    setConfirmAction(null);
+    setBusy('cloud-pull');
+    setNotice(null);
+    try {
+      const res = await onCloudPull();
+      setNotice({ kind: res.ok ? 'ok' : 'err', text: res.message });
+    } finally {
+      setBusy(null);
+    }
   };
 
   const handleSignIn = async () => {
@@ -267,6 +319,19 @@ export function SheetsSyncModal({
 
   const freshness = linkedSheet ? getSyncFreshness(linkedSheet.lastSyncedAt) : null;
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        if (confirmAction) setConfirmAction(null);
+        else onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, confirmAction, onClose]);
+
   return (
     <div
       role="dialog"
@@ -307,26 +372,133 @@ export function SheetsSyncModal({
           </div>
         )}
 
+        {/* Private Firestore Cloud Sync */}
+        <section aria-labelledby="cloud-sync-heading" className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 id="cloud-sync-heading" className="text-xs font-semibold text-slate-900">
+                Cloud Sync (Firestore)
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Sync your private ledger across devices and unlock Gemini parsing.
+              </p>
+            </div>
+            {user && (
+              <span className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                {cloudStatus === 'syncing'
+                  ? 'Syncing…'
+                  : cloudStatus === 'synced'
+                    ? 'Cloud synced'
+                    : cloudStatus === 'error'
+                      ? 'Sync error'
+                      : cloudExists
+                        ? 'Cloud ready'
+                        : 'Not yet pushed'}
+              </span>
+            )}
+          </div>
+
+          {!user ? (
+            <button
+              type="button"
+              onClick={() => void handleCloudSignIn()}
+              disabled={Boolean(busy)}
+              className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-[#0f5132] text-white hover:bg-[#0c4128] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {busy === 'cloud-signin' ? 'Signing in…' : 'Sign in with Google for Cloud Sync & AI'}
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                <span className="truncate">
+                  Signed in as <strong className="text-slate-900">{user.email || 'Google account'}</strong>
+                  {cloudLastSyncedAt ? ` · ${cloudLastSyncedAt.slice(11, 19)}` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="inline-flex items-center gap-1 text-slate-600 hover:text-red-700 font-medium cursor-pointer shrink-0"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign out
+                </button>
+              </div>
+              {cloudError && (
+                <p role="alert" className="text-xs text-red-700">
+                  {cloudError}
+                </p>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(busy) || cloudStatus === 'syncing'}
+                  onClick={() => void handleCloudPushClick()}
+                  className="min-h-[42px] px-3 py-2 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <ArrowUpFromLine className="w-4 h-4" />
+                  {busy === 'cloud-push' ? 'Saving…' : cloudExists ? 'Save Changes → Cloud' : 'Enable & Save to Cloud'}
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(busy) || !cloudExists || cloudStatus === 'syncing'}
+                  onClick={() => setConfirmAction('cloud-pull')}
+                  className="min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <ArrowDownToLine className="w-4 h-4" />
+                  {busy === 'cloud-pull' ? 'Loading…' : 'Load Cloud → Local'}
+                </button>
+              </div>
+              {confirmAction === 'cloud-pull' && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2">
+                  <p className="text-xs text-amber-950 font-medium">
+                    Replace this device’s local ledger with your Cloud copy? DR = CR is verified before applying.
+                  </p>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAction(null)}
+                      className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCloudPullConfirmed()}
+                      className="px-3 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                    >
+                      Confirm Load
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        <div className="pt-2 border-t border-slate-100">
+          <h3 className="text-xs font-semibold text-slate-700 mb-2">Google Sheets Two-Way Sync</h3>
+        </div>
+
         {isChecking ? (
           <p className="text-sm text-slate-500">Checking Google connection...</p>
         ) : !token ? (
-          <div className="space-y-4">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700">
-              Sign in with Google to authorize spreadsheet access. Tokens remain strictly in memory and are cleared when you sign out or reload.
+          <div className="space-y-3">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700">
+              Authorize spreadsheet access to push or pull a live Google Sheet. Access tokens stay strictly in memory.
             </div>
             <button
               type="button"
               onClick={() => void handleSignIn()}
-              disabled={busy === 'signin'}
-              className="w-full min-h-[46px] px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 inline-flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60"
+              disabled={Boolean(busy)}
+              className="w-full min-h-[44px] px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60"
             >
-              <svg viewBox="0 0 48 48" className="w-5 h-5 shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 48 48" className="w-4 h-4 shrink-0" aria-hidden="true">
                 <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
                 <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
                 <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
                 <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
               </svg>
-              <span>{busy === 'signin' ? 'Signing in...' : 'Sign in with Google'}</span>
+              <span>{busy === 'signin' ? 'Authorizing Sheets...' : 'Authorize Google Sheets'}</span>
             </button>
           </div>
         ) : (
@@ -389,7 +561,7 @@ export function SheetsSyncModal({
             )}
 
             {/* Confirmation Panel (Mandatory before mutating Sheet or replacing Local) */}
-            {confirmAction && linkedSheet && (
+            {(confirmAction === 'push' || confirmAction === 'pull') && linkedSheet && (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
                 <div className="text-sm font-semibold text-amber-950">
                   {confirmAction === 'push'
@@ -423,7 +595,7 @@ export function SheetsSyncModal({
             {/* Create new spreadsheet */}
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <label htmlFor="new-sheet-title" className="block text-xs font-semibold text-slate-700">
-                Create a new ṚTA by KARM Google Sheet
+                Create a new Neel Google Sheet
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -431,7 +603,7 @@ export function SheetsSyncModal({
                   value={newSheetTitle}
                   onChange={(e) => setNewSheetTitle(e.target.value)}
                   className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  placeholder="RTA by KARM (Master)"
+                  placeholder="Neel Ledger (Master)"
                 />
                 <button
                   type="button"

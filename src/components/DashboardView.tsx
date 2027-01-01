@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, RotateCcw, Sheet } from './Mark';
+import { Download, Printer, RotateCcw, Sheet } from './Mark';
 import {
   computeBalances,
   DateRange,
@@ -10,6 +10,7 @@ import {
   summarizeJournalRange,
 } from '../ledger/engine';
 import { buildDailyNetTrend, buildMonthlyPnL } from '../ledger/extras';
+import { buildMonthlyInterestAccrualBreakdown } from '../ledger/upgrades';
 import { LedgerState } from '../ledger/types';
 import { DateRangeFilter } from './DateRangeFilter';
 
@@ -38,8 +39,12 @@ export function DashboardView({
 }: DashboardViewProps) {
   const [dateRange, setDateRange] = useState<DateRange>({ from: '', to: '' });
   const [ledgerView, setLedgerView] = useState<'vouchers' | 'journal'>('vouchers');
+  const [accrualView, setAccrualView] = useState<'party' | 'month'>('party');
+  const [accrualRoleFilter, setAccrualRoleFilter] = useState<'all' | 'debtor' | 'creditor'>('all');
+  const [showAllDebtors, setShowAllDebtors] = useState(false);
 
   const b = computeBalances(state);
+  const interestAccrual = buildMonthlyInterestAccrualBreakdown(state, b);
   const filteredVouchers = filterByDateRange([...state.vouchers].reverse(), dateRange);
   const filteredJournal = filterByDateRange([...state.journal].reverse(), dateRange);
   const periodJournalSummary = summarizeJournalRange(filteredJournal);
@@ -50,10 +55,10 @@ export function DashboardView({
   const promotedMemoCount = state.futureMemos.length - activeMemos.length;
   const memoTotal = round2(activeMemos.reduce((s, m) => s + m.amount, 0));
 
-  const debtors = b.partyBalances
+  const allActiveDebtors = b.partyBalances
     .filter((p) => p.principalReceivable > 0)
-    .sort((x, y) => y.principalReceivable - x.principalReceivable)
-    .slice(0, 8);
+    .sort((x, y) => y.principalReceivable - x.principalReceivable);
+  const debtors = showAllDebtors ? allActiveDebtors : allActiveDebtors.slice(0, 8);
   const maxDebtor = Math.max(...debtors.map((d) => d.principalReceivable), 1);
 
   const creditors = b.partyBalances
@@ -205,7 +210,12 @@ export function DashboardView({
       note: promotedMemoCount > 0 ? `${promotedMemoCount} promoted to ledger` : 'Excluded from net position',
     },
     { label: 'Total Expenses', value: formatINR(b.totalExpenses), note: 'Net-reducing expense lines' },
-    { label: 'Journal Balance Check', value: b.isBalanced ? 'Balanced' : 'Mismatch', note: `DR ${formatINR(b.totalJournalDebit)}` },
+    {
+      label: 'Journal Balance Check',
+      value: b.isBalanced ? 'Balanced' : 'Mismatch',
+      note: `DR ${formatINR(b.totalJournalDebit)}`,
+      accent: b.isBalanced ? undefined : 'text-red-700',
+    },
   ];
 
   return (
@@ -218,7 +228,7 @@ export function DashboardView({
             Read-only metrics recomputed strictly from {state.journal.length} immutable Journal lines.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           {onOpenSheetsSync && (
             <button
               type="button"
@@ -229,6 +239,14 @@ export function DashboardView({
               {linkedSheetTitle ? `Sync: ${linkedSheetTitle.slice(0, 18)}` : 'Sheets Sync'}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Print / PDF
+          </button>
           <button
             type="button"
             onClick={handleExportJournalCsv}
@@ -597,10 +615,314 @@ export function DashboardView({
         </div>
       </section>
 
+      {/* Monthly Interest Accrual Breakdown */}
+      {(() => {
+        const filteredAccrualParties = interestAccrual.byParty.filter((row) => {
+          if (accrualRoleFilter === 'debtor') return row.role === 'Debtor' || row.role === 'Both';
+          if (accrualRoleFilter === 'creditor') return row.role === 'Creditor' || row.role === 'Both';
+          return true;
+        });
+        const totalOnLedgerInt = Math.max(
+          round2(interestAccrual.totalDebtorInterestOwed + interestAccrual.totalCreditorInterestOwed),
+          1,
+        );
+        const debtorSharePct = Math.round((interestAccrual.totalDebtorInterestOwed / totalOnLedgerInt) * 100);
+        const creditorSharePct = Math.round((interestAccrual.totalCreditorInterestOwed / totalOnLedgerInt) * 100);
+
+        return (
+          <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Monthly Interest Accrual Breakdown</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Cumulative posted interest owed across debtors and creditors, kept strictly separate from off-ledger memos and TBD amounts.
+                </p>
+              </div>
+              <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg print:hidden">
+                <button
+                  type="button"
+                  onClick={() => setAccrualView('party')}
+                  className={`min-h-[30px] px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    accrualView === 'party' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  By Party ({interestAccrual.byParty.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccrualView('month')}
+                  className={`min-h-[30px] px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    accrualView === 'month' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  By Month ({interestAccrual.byMonth.length})
+                </button>
+              </div>
+            </div>
+
+            {/* Summary KPIs */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                <div className="text-xs text-slate-500">Debtor Int. Owed to You</div>
+                <div className="text-lg font-mono tabular-nums font-semibold text-emerald-700 mt-1">
+                  {formatINR(interestAccrual.totalDebtorInterestOwed)}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  {interestAccrual.debtorWithInterestCount} confirmed
+                  {interestAccrual.tbdParties.length > 0 ? ` · ${interestAccrual.tbdParties.join(', ')} TBD` : ''}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                <div className="text-xs text-slate-500">Creditor Int. You Owe</div>
+                <div className="text-lg font-mono tabular-nums font-semibold text-red-700 mt-1">
+                  {formatINR(interestAccrual.totalCreditorInterestOwed)}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  {interestAccrual.creditorWithInterestCount} posted on-ledger
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                <div className="text-xs text-slate-500">Net Cumulative Interest</div>
+                <div
+                  className={`text-lg font-mono tabular-nums font-semibold mt-1 ${
+                    interestAccrual.netCumulativeInterest > 0
+                      ? 'text-emerald-700'
+                      : interestAccrual.netCumulativeInterest < 0
+                        ? 'text-red-700'
+                        : 'text-slate-900'
+                  }`}
+                >
+                  {formatINR(interestAccrual.netCumulativeInterest)}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  INT_REC minus INT_PAY
+                </div>
+              </div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
+                <div className="text-xs text-amber-800">Off-Ledger Run-Rate / Memos</div>
+                <div className="text-lg font-mono tabular-nums font-semibold text-amber-800 mt-1">
+                  {formatINR(interestAccrual.offLedgerMemoTotal)}
+                </div>
+                <div className="text-[11px] text-amber-700 mt-0.5">
+                  {interestAccrual.monthlyRunRatePayable > 0
+                    ? `${formatINR(interestAccrual.monthlyRunRatePayable)}/mo payable`
+                    : `${formatINR(interestAccrual.monthlyRunRateReceivable)}/mo rec.`}
+                  {' · off-ledger'}
+                </div>
+              </div>
+            </div>
+
+            {/* Proportional debtor vs creditor split bar */}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <span>Confirmed receivable ({debtorSharePct}%) vs payable ({creditorSharePct}%)</span>
+                <span className="font-mono tabular-nums">
+                  {formatINR(interestAccrual.totalDebtorInterestOwed)} / {formatINR(interestAccrual.totalCreditorInterestOwed)}
+                </span>
+              </div>
+              <div className="h-2.5 w-full rounded bg-slate-100 overflow-hidden flex">
+                {interestAccrual.totalDebtorInterestOwed > 0 && (
+                  <div
+                    className="h-full bg-signal-accent"
+                    style={{ width: `${(interestAccrual.totalDebtorInterestOwed / totalOnLedgerInt) * 100}%` }}
+                  />
+                )}
+                {interestAccrual.totalCreditorInterestOwed > 0 && (
+                  <div
+                    className="h-full bg-signal-rose"
+                    style={{ width: `${(interestAccrual.totalCreditorInterestOwed / totalOnLedgerInt) * 100}%` }}
+                  />
+                )}
+              </div>
+            </div>
+
+            {accrualView === 'party' ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2 print:hidden">
+                  {(
+                    [
+                      { id: 'all', label: 'All Parties' },
+                      { id: 'debtor', label: 'Debtors' },
+                      { id: 'creditor', label: 'Creditors' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAccrualRoleFilter(opt.id)}
+                      className={`min-h-[34px] rounded-md border px-3 text-xs font-medium cursor-pointer ${
+                        accrualRoleFilter === opt.id
+                          ? 'border-slate-300 bg-slate-100 text-slate-900 font-semibold'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {filteredAccrualParties.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">No interest balances or memos for this filter.</p>
+                ) : (
+                  <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500">
+                          <th className="py-2.5 px-3 text-left font-medium">Party</th>
+                          <th className="py-2.5 px-3 text-left font-medium">Role</th>
+                          <th className="py-2.5 px-3 text-right font-medium">Principal</th>
+                          <th className="py-2.5 px-3 text-right font-medium">Rate / Mo</th>
+                          <th className="py-2.5 px-3 text-right font-medium">Cum. Owed to You</th>
+                          <th className="py-2.5 px-3 text-right font-medium">Cum. You Owe</th>
+                          <th className="py-2.5 px-3 text-right font-medium">Memos / Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredAccrualParties.map((row) => (
+                          <tr key={row.partyCode}>
+                            <td className="py-2.5 px-3 font-medium text-slate-900 whitespace-nowrap">
+                              {row.canonicalName}
+                              {row.alert && /overdue/i.test(row.alert) && (
+                                <span className="ml-1.5 text-red-700 font-semibold">· Overdue</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{row.role}</td>
+                            <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                              {formatINR(row.principalBalance)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                              {row.interestRateMonthly != null ? `${row.interestRateMonthly}% (${formatINR(row.monthlyRunRate)})` : '—'}
+                            </td>
+                            <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${row.cumulativeInterestReceivable > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>
+                              {row.cumulativeInterestReceivable > 0 ? formatINR(row.cumulativeInterestReceivable) : '—'}
+                            </td>
+                            <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${row.cumulativeInterestPayable > 0 ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>
+                              {row.cumulativeInterestPayable > 0 ? formatINR(row.cumulativeInterestPayable) : '—'}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                              {row.tbdInterest ? (
+                                <span className="text-amber-700 font-medium">TBD (₹0 booked)</span>
+                              ) : row.offLedgerMemoAmount > 0 ? (
+                                <span className="text-amber-700">
+                                  {formatINR(row.offLedgerMemoAmount)} memo
+                                  {row.offLedgerMemoDueDate ? ` (${row.offLedgerMemoDueDate})` : ''}
+                                </span>
+                              ) : (
+                                <span className="text-slate-500">Confirmed</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                          <td className="py-2.5 px-3" colSpan={4}>Total Confirmed On-Ledger</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700">
+                            {formatINR(interestAccrual.totalDebtorInterestOwed)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-red-700">
+                            {formatINR(interestAccrual.totalCreditorInterestOwed)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-amber-700">
+                            {interestAccrual.offLedgerMemoTotal > 0 ? `${formatINR(interestAccrual.offLedgerMemoTotal)} off-ledger` : '—'}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500">
+                      <th className="py-2.5 px-3 text-left font-medium">Month</th>
+                      <th className="py-2.5 px-3 text-right font-medium">Debtor Accrued</th>
+                      <th className="py-2.5 px-3 text-right font-medium">Debtor Settled</th>
+                      <th className="py-2.5 px-3 text-right font-medium">Creditor Accrued</th>
+                      <th className="py-2.5 px-3 text-right font-medium">Creditor Paid</th>
+                      <th className="py-2.5 px-3 text-right font-medium">Cum. Receivable</th>
+                      <th className="py-2.5 px-3 text-right font-medium">Cum. Payable</th>
+                      <th className="py-2.5 px-3 text-right font-medium">Net Cumulative</th>
+                      <th className="py-2.5 px-3 text-right font-medium">Off-Ledger Memos</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {interestAccrual.byMonth.map((row) => (
+                      <tr key={row.month}>
+                        <td className="py-2.5 px-3 font-medium text-slate-900 whitespace-nowrap">
+                          {row.label}
+                          {!row.hasJournalActivity && (
+                            <span className="ml-1.5 text-amber-700 font-normal">· Upcoming</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 whitespace-nowrap">
+                          {row.debtorAccrued > 0 ? formatINR(row.debtorAccrued) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                          {row.debtorSettled > 0 ? formatINR(row.debtorSettled) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-red-700 whitespace-nowrap">
+                          {row.creditorAccrued > 0 ? formatINR(row.creditorAccrued) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                          {row.creditorSettled > 0 ? formatINR(row.creditorSettled) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-emerald-700 whitespace-nowrap">
+                          {formatINR(row.runningDebtorInterest)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-red-700 whitespace-nowrap">
+                          {formatINR(row.runningCreditorInterest)}
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                            row.netCumulativeInterest > 0
+                              ? 'text-emerald-700'
+                              : row.netCumulativeInterest < 0
+                                ? 'text-red-700'
+                                : 'text-slate-900'
+                          }`}
+                        >
+                          {formatINR(row.netCumulativeInterest)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-amber-700 whitespace-nowrap">
+                          {row.scheduledMemoAmount > 0
+                            ? `${formatINR(row.scheduledMemoAmount)} (${row.scheduledMemoCount})`
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
       {/* Rankings row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <section className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">Top Debtors (Principal Receivable)</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Top Debtors (Principal Receivable)
+              {allActiveDebtors.length > 8 && !showAllDebtors && (
+                <span className="ml-2 text-xs font-normal text-slate-500">
+                  Top 8 of {allActiveDebtors.length}
+                </span>
+              )}
+            </h3>
+            {allActiveDebtors.length > 8 && (
+              <button
+                type="button"
+                onClick={() => setShowAllDebtors((v) => !v)}
+                className="min-h-[32px] rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 print:hidden cursor-pointer"
+              >
+                {showAllDebtors ? 'Show top 8' : `Show all (${allActiveDebtors.length})`}
+              </button>
+            )}
+          </div>
           <div className="space-y-2.5">
             {debtors.map((d) => (
               <div key={d.partyCode}>

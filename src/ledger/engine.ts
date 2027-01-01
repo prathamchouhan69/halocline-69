@@ -288,22 +288,22 @@ export function verifyOpeningBalance(state: LedgerState): {
   checks: Array<{ label: string; expected: number | boolean; actual: number | boolean; ok: boolean }>;
 } {
   const b = computeBalances(state);
-  const openingLines = state.journal.filter((l) => l.voucherId === 'V-20261229-0001');
+  const openingLines = state.journal.filter((l) => l.voucherId === 'V-20270101-0001');
   const openDr = round2(openingLines.reduce((acc, l) => acc + l.debit, 0));
   const openCr = round2(openingLines.reduce((acc, l) => acc + l.credit, 0));
 
   const checks: Array<{ label: string; expected: number | boolean; actual: number | boolean; ok: boolean }> = [
     { label: 'Opening Voucher Balanced (DR === CR)', expected: true, actual: openDr === openCr, ok: openDr === openCr },
-    { label: 'Opening Total Debits', expected: 354400, actual: openDr, ok: openDr === 354400 },
-    { label: 'Opening Total Credits', expected: 354400, actual: openCr, ok: openCr === 354400 },
-    { label: 'Debtors Principal', expected: 325700, actual: b.debtorsPrincipal, ok: b.debtorsPrincipal === 325700 },
-    { label: 'Confirmed Pending Interest', expected: 20500, actual: b.confirmedInterestReceivable, ok: b.confirmedInterestReceivable === 20500 },
-    { label: 'Cash Opening', expected: 5000, actual: b.cash, ok: b.cash === 5000 },
-    { label: 'Axis Opening', expected: 1200, actual: b.axis, ok: b.axis === 1200 },
-    { label: 'UCO Opening', expected: 2000, actual: b.uco, ok: b.uco === 2000 },
-    { label: 'Creditors Principal', expected: 199950, actual: b.creditorsPrincipal, ok: b.creditorsPrincipal === 199950 },
-    { label: 'Net Position Excl. Interest', expected: 133950, actual: b.netExclInterest, ok: b.netExclInterest === 133950 },
-    { label: 'Net Position Incl. Confirmed Interest', expected: 154450, actual: b.netInclConfirmedInterest, ok: b.netInclConfirmedInterest === 154450 },
+    { label: 'Opening Total Debits', expected: 470400, actual: openDr, ok: openDr === 470400 },
+    { label: 'Opening Total Credits', expected: 470400, actual: openCr, ok: openCr === 470400 },
+    { label: 'Debtors Principal', expected: 349700, actual: b.debtorsPrincipal, ok: b.debtorsPrincipal === 349700 },
+    { label: 'Confirmed / Tracked Pending Interest', expected: 17000, actual: b.confirmedInterestReceivable, ok: b.confirmedInterestReceivable === 17000 },
+    { label: 'Cash Opening', expected: 102500, actual: b.cash, ok: b.cash === 102500 },
+    { label: 'Axis Opening', expected: 0, actual: b.axis, ok: b.axis === 0 },
+    { label: 'UCO Opening', expected: 1200, actual: b.uco, ok: b.uco === 1200 },
+    { label: 'Creditors Principal', expected: 312000, actual: b.creditorsPrincipal, ok: b.creditorsPrincipal === 312000 },
+    { label: 'Net Position Excl. Interest', expected: 141400, actual: b.netExclInterest, ok: b.netExclInterest === 141400 },
+    { label: 'Net Position Incl. Confirmed Interest', expected: 158400, actual: b.netInclConfirmedInterest, ok: b.netInclConfirmedInterest === 158400 },
     { label: 'Global Journal Balanced', expected: true, actual: b.isBalanced, ok: b.isBalanced },
   ];
 

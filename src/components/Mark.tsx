@@ -1,7 +1,8 @@
 import type { SVGProps } from 'react';
 
 const geometry = {
-  brand: 'M12 2.8 21 8v8l-9 5.2L3 16V8L12 2.8Zm0 0v18.4M3 8l9 5 9-5M7.5 5.4v8l9 5.2',
+  brand: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-8.5 9.6c2.6-2.4 5.9-2.4 8.5 0s5.9 2.4 8.5 0M12 3v6.2',
+  flux: 'M12 3v5m0 8v5M3 12h5m8 0h5M6.2 6.2l3.1 3.1m5.4 5.4 3.1 3.1m0-11.6-3.1 3.1m-5.4 5.4-3.1 3.1',
   overview: 'M3 5.5 8 3l4 2v6H3V5.5Zm12-.5 3-2 3 2v6h-6V5Zm-12 9h9v5l-4 2-5-2v-5Zm12 0h6v5l-3 2-3-2v-5Z',
   entry: 'M14 4H6L3 7v13h15v-7M8 15l1-4 9-8 3 3-9 8-4 1Zm7-9 3 3',
   parties: 'M12 12H6l-3 3v4h12v-4l-3-3Zm-3-9 3 2v4l-3 2-3-2V5l3-2Zm7 1 3 2v3l-2 2m1 2 3 2v4h-3',
@@ -44,6 +45,7 @@ const geometry = {
   eyeOff: 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a16.8 16.8 0 0 1-2.5 3.4M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7c1.6 0 3.1-.4 4.4-1',
   edit: 'M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z',
   sliders: 'M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6',
+  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8.2 13a2 2 0 0 0 4.4 0',
 } as const;
 
 export type MarkName = keyof typeof geometry;
@@ -89,3 +91,4 @@ export const Eye = bind('eye');
 export const EyeOff = bind('eyeOff');
 export const Pencil = bind('edit');
 export const SlidersHorizontal = bind('sliders');
+export const Bell = bind('bell');

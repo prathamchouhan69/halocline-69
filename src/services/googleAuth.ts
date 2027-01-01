@@ -1,22 +1,19 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
-  getAuth,
   signInWithPopup,
   GoogleAuthProvider,
   onAuthStateChanged,
   User,
 } from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { auth } from './firebase';
 
 export const SHEETS_SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
-
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(app);
 
 const provider = new GoogleAuthProvider();
 for (const scope of SHEETS_SCOPES) {
   provider.addScope(scope);
 }
+
+const basicGoogleProvider = new GoogleAuthProvider();
 
 let isSigningIn = false;
 // Access token is cached strictly in memory (never localStorage/sessionStorage).
@@ -35,6 +32,16 @@ export function initGoogleAuth(
   });
 }
 
+export async function signInWithGoogleAccount(): Promise<User> {
+  isSigningIn = true;
+  try {
+    const result = await signInWithPopup(auth, basicGoogleProvider);
+    return result.user;
+  } finally {
+    isSigningIn = false;
+  }
+}
+
 export async function signInWithGoogleSheets(): Promise<{
   user: User;
   accessToken: string;
@@ -50,6 +57,16 @@ export async function signInWithGoogleSheets(): Promise<{
     return { user: result.user, accessToken: cachedAccessToken };
   } finally {
     isSigningIn = false;
+  }
+}
+
+export async function getCurrentIdToken(): Promise<string | null> {
+  const user = auth.currentUser;
+  if (!user) return null;
+  try {
+    return await user.getIdToken();
+  } catch {
+    return null;
   }
 }
 

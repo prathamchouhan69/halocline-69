@@ -83,6 +83,31 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      ...(process.env.DISABLE_HMR === 'true'
+        ? [
+            {
+              name: 'disable-vite-hmr-client-ws',
+              apply: 'serve' as const,
+              transform(code: string, id: string) {
+                const normalizedId = id.replace(/\\/g, '/').split('?')[0];
+                if (!normalizedId.endsWith('/vite/dist/client/client.mjs')) {
+                  return null;
+                }
+                const transportBlockRe =
+                  /const transport = normalizeModuleRunnerTransport\(\(\(\) => \{[\s\S]*?\}\)\(\)\);/;
+                const noopTransport =
+                  'const transport = { async connect() {}, async disconnect() {}, async send() {}, async invoke() { return undefined; } };';
+                const patched = code
+                  .replace(transportBlockRe, noopTransport)
+                  .replace(
+                    'setupForwardConsoleHandler(transport, forwardConsole);',
+                    '/* console forwarding disabled via DISABLE_HMR=true */',
+                  );
+                return patched !== code ? patched : null;
+              },
+            },
+          ]
+        : []),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -117,6 +142,8 @@ export default defineConfig(() => {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
+      // Vite 8 separates server.ws from server.hmr; disable WS so no port 24678 socket is opened.
+      ...(process.env.DISABLE_HMR === 'true' ? {ws: false as const} : {}),
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },

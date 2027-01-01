@@ -5,7 +5,7 @@
 1. **Ledger integrity:** the React client loads and stores its existing ledger in browser storage. Confirm that the overview reads the same computed balances and vouchers as existing screens. Exercise the existing engine and parser tests before touching any integration.
 2. **Workflow navigation:** overview → entry, parties, reports or close; search, mobile navigation, Apps Script and the Google Sheets dialogue. Check keyboard focus, labels and narrow layouts first.
 3. **Data provenance:** opening balances are the repository’s starter data, not Zoho Books. The existing reports contain an illustrative historical baseline; the overview does not use it.
-4. **Integration boundaries:** this repository contains an Express Gemini parser and Firebase Google sign-in for Google Sheets. It does not contain Flux, Zoho Books, Expo, a PWA manifest or service worker, or deployed Firebase rules to test. Live sign-in and write-path tests require an authorised test project and sandbox data; do not run them against production.
+4. **Integration boundaries:** this repository contains an Express Gemini parser (requiring a verified Firebase ID token), Firebase Google sign-in for Firestore cloud sync and Google Sheets, deployed `firestore.rules`, and a VitePWA manifest/service worker with generated app icons. It does not contain Flux, Zoho Books, or Expo. Live sign-in, Gemini parsing (`GEMINI_API_KEY` secret), and write-path tests require an authorised Google account and sandbox spreadsheet; do not run them against production.
 
 ## Interface system
 
