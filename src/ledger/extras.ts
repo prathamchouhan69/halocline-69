@@ -34,12 +34,19 @@ export function buildAccountPassbook(
   const to = range.to.trim();
   const inverted = Boolean(from && to && from > to);
 
+  const compareLineId = (idA: string, idB: string) => {
+    const mA = /^J-(\d+)$/.exec(idA);
+    const mB = /^J-(\d+)$/.exec(idB);
+    if (mA && mB) return Number(mA[1]) - Number(mB[1]);
+    return idA.localeCompare(idB);
+  };
+
   const accountLines = [...state.journal]
-    .filter((l) => l.accountCode === account)
+    .filter((l) => l.status === 'POSTED' && l.accountCode === account)
     .sort((a, b) => {
       if (a.date !== b.date) return a.date.localeCompare(b.date);
       if (a.time !== b.time) return a.time.localeCompare(b.time);
-      return a.journalLineId.localeCompare(b.journalLineId);
+      return compareLineId(a.journalLineId, b.journalLineId);
     });
 
   let running = 0;
@@ -119,11 +126,14 @@ export function buildPartyStatement(
   const lines = inverted
     ? []
     : [...state.journal]
-        .filter((l) => l.partyCode === partyCode)
+        .filter((l) => l.status === 'POSTED' && l.partyCode === partyCode)
         .filter((l) => (!from || l.date >= from) && (!to || l.date <= to))
         .sort((a, b2) => {
           if (a.date !== b2.date) return a.date.localeCompare(b2.date);
           if (a.time !== b2.time) return a.time.localeCompare(b2.time);
+          const mA = /^J-(\d+)$/.exec(a.journalLineId);
+          const mB = /^J-(\d+)$/.exec(b2.journalLineId);
+          if (mA && mB) return Number(mA[1]) - Number(mB[1]);
           return a.journalLineId.localeCompare(b2.journalLineId);
         });
 
@@ -152,26 +162,42 @@ export function formatPartyWhatsAppText(statement: PartyStatement): string {
   }
 
   const summaryLines = ['', '*Current Balances:*'];
-  if (party.principalReceivable > 0) {
-    summaryLines.push(`Principal Receivable (you owe): ${formatINR(party.principalReceivable)}`);
+  if (Math.abs(party.principalReceivable) >= 0.01) {
+    summaryLines.push(
+      party.principalReceivable > 0
+        ? `Principal Receivable (you owe): ${formatINR(party.principalReceivable)}`
+        : `Principal Receivable (overpaid credit): ${formatINR(party.principalReceivable)}`,
+    );
   }
-  if (party.principalPayable > 0) {
-    summaryLines.push(`Principal Payable (to pay you): ${formatINR(party.principalPayable)}`);
+  if (Math.abs(party.principalPayable) >= 0.01) {
+    summaryLines.push(
+      party.principalPayable > 0
+        ? `Principal Payable (to pay you): ${formatINR(party.principalPayable)}`
+        : `Principal Payable (overpaid advance): ${formatINR(party.principalPayable)}`,
+    );
   }
-  if (party.interestReceivable > 0) {
-    summaryLines.push(`Confirmed Pending Interest: ${formatINR(party.interestReceivable)}`);
+  if (Math.abs(party.interestReceivable) >= 0.01) {
+    summaryLines.push(
+      party.interestReceivable > 0
+        ? `Confirmed Pending Interest: ${formatINR(party.interestReceivable)}`
+        : `Confirmed Pending Interest (credit): ${formatINR(party.interestReceivable)}`,
+    );
   }
-  if (party.interestPayable > 0) {
-    summaryLines.push(`Interest Payable: ${formatINR(party.interestPayable)}`);
+  if (Math.abs(party.interestPayable) >= 0.01) {
+    summaryLines.push(
+      party.interestPayable > 0
+        ? `Interest Payable: ${formatINR(party.interestPayable)}`
+        : `Interest Payable (advance): ${formatINR(party.interestPayable)}`,
+    );
   }
   if (party.tbdInterest) {
     summaryLines.push(`Pending Interest: TBD (unconfirmed, Rs 0 booked)`);
   }
   if (
-    party.principalReceivable === 0 &&
-    party.principalPayable === 0 &&
-    party.interestReceivable === 0 &&
-    party.interestPayable === 0 &&
+    Math.abs(party.principalReceivable) < 0.01 &&
+    Math.abs(party.principalPayable) < 0.01 &&
+    Math.abs(party.interestReceivable) < 0.01 &&
+    Math.abs(party.interestPayable) < 0.01 &&
     !party.tbdInterest
   ) {
     summaryLines.push(`Settled at ${formatINR(0)}`);

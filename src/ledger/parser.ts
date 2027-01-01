@@ -33,16 +33,30 @@ const EXPENSE_CATEGORY_HINTS: Array<{ keywords: string[]; category: string }> = 
   { keywords: ['medical', 'doctor', 'medicine', 'pharmacy', 'hospital'], category: 'Medical' },
 ];
 
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+
 function detectDate(text: string, fallback = OPENING_DATE): string {
-  const iso = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
-  if (iso) return iso[1];
+  const iso = text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+  if (iso) {
+    const y = Number(iso[1]);
+    const m = Number(iso[2]);
+    const d = Number(iso[3]);
+    if (isValidCalendarDate(y, m, d)) return iso[0];
+  }
   const dmy = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
   if (dmy) {
-    const day = dmy[1].padStart(2, '0');
-    const month = dmy[2].padStart(2, '0');
-    let year = dmy[3] || fallback.slice(0, 4);
-    if (year.length === 2) year = `20${year}`;
-    return `${year}-${month}-${day}`;
+    const dayNum = Number(dmy[1]);
+    const monthNum = Number(dmy[2]);
+    let yearStr = dmy[3] || fallback.slice(0, 4);
+    if (yearStr.length === 2) yearStr = `20${yearStr}`;
+    const yearNum = Number(yearStr);
+    if (isValidCalendarDate(yearNum, monthNum, dayNum)) {
+      return `${yearStr}-${String(monthNum).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+    }
   }
   return fallback;
 }
@@ -69,7 +83,7 @@ function matchParties(text: string, parties: PartyRecord[]): PartyRecord[] {
 function detectExpenseCategory(text: string): string {
   const lower = text.toLowerCase();
   for (const item of EXPENSE_CATEGORY_HINTS) {
-    if (item.keywords.some((k) => lower.includes(k))) return item.category;
+    if (item.keywords.some((k) => new RegExp(`\\b${k}\\b`, 'i').test(lower))) return item.category;
   }
   return 'Misc';
 }
@@ -154,8 +168,8 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     };
   }
 
-  // Guard: off-ledger memo protection (Bittu 2 credit card / ₹2,700 future memo)
-  if (/bittu\s*2|41,?000|credit\s*card/i.test(raw)) {
+  // Guard: off-ledger memo protection (Bittu 2 credit card / ₹41,000 contingent note)
+  if (/\bbittu\s*2\b|\bcredit\s*card\b/i.test(raw) || (/\bbittu\b/i.test(raw) && /\b41,?000\b/.test(raw))) {
     return {
       status: 'invalid',
       draft: null,
@@ -236,11 +250,11 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     };
   }
 
-  // Reject negative/zero amounts upfront
+  // Reject negative/zero amounts and sub-paise (>2 decimal places) upfront
   const nums = extractNumbers(raw);
   const pSplitMatch = raw.match(/\bP(\d+(?:\.\d{1,2})?)\b/i);
   const iSplitMatch = raw.match(/\bI(\d+(?:\.\d{1,2})?)\b/i);
-  const rawNegative = /(?:^|\s)-\d+(?:\.\d+)?/.test(raw);
+  const rawNegative = /(?:^|[\s(₹])-\d+(?:\.\d+)?/.test(raw);
   if (rawNegative) {
     return {
       status: 'invalid',
@@ -250,12 +264,23 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
       engine: 'shorthand',
     };
   }
+  const hasSubPaise = /\b\d+(?:\.\d{3,})\b/.test(raw.replace(/,/g, ''));
+  if (hasSubPaise) {
+    return {
+      status: 'invalid',
+      draft: null,
+      question: null,
+      error: { code: 'INVALID_AMOUNT', message: 'Amounts support at most 2 decimal places (paise). Round explicitly before posting.' },
+      engine: 'shorthand',
+    };
+  }
 
   const matchedParties = matchParties(raw, state.parties);
   const accounts = detectAccounts(raw);
+  const datePrefix = '(?:(?:20\\d{2}-\\d{2}-\\d{2}|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?)\\s+)?';
 
   // 2. Held / Pending Transfer (H)
-  if (/^\s*(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+)?H\b|\bpending\b|\bheld\b/i.test(raw)) {
+  if (new RegExp(`^\\s*${datePrefix}H\\b|\\bpending\\b|\\bheld\\b`, 'i').test(raw)) {
     const amount = nums[0];
     if (!amount || amount <= 0) {
       return {
@@ -279,7 +304,7 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
   }
 
   // 3. Internal Transfer (T)
-  if (/^\s*(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+)?T\b|\btransfer\b/i.test(raw)) {
+  if (new RegExp(`^\\s*${datePrefix}T\\b|\\btransfer\\b`, 'i').test(raw)) {
     const amount = nums[0];
     if (!amount || amount <= 0) {
       return {
@@ -311,7 +336,7 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
   }
 
   // 4. Expense (E)
-  if (/^\s*(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+)?E\b|\bexpense\b/i.test(raw)) {
+  if (new RegExp(`^\\s*${datePrefix}E\\b|\\bexpense\\b`, 'i').test(raw)) {
     const amount = nums[0];
     if (!amount || amount <= 0) {
       return {
@@ -352,56 +377,67 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
   }
 
   // 5. Pass-through explicit ("10000 Papa through Anubhav by Axis")
-  if (/\b(through|via)\b/i.test(raw) && matchedParties.length >= 2) {
-    const amount = nums[0];
-    if (!amount || amount <= 0) {
-      return {
-        status: 'invalid',
-        draft: null,
-        question: null,
-        error: { code: 'INVALID_AMOUNT', message: 'Pass-through entry requires a positive amount.' },
-        engine: 'shorthand',
-      };
-    }
+  if (/\b(through|via)\b/i.test(raw)) {
     const thruIdx = raw.toLowerCase().search(/\b(through|via)\b/);
     const beforeParties = matchParties(raw.slice(0, thruIdx), state.parties);
     const afterParties = matchParties(raw.slice(thruIdx), state.parties);
-    const mainParty = beforeParties[0] || matchedParties[0];
-    const intermediary = afterParties[0] || matchedParties[1];
-    const source = accounts[0] || null;
-    const isCreditor = mainParty.type === 'Creditor';
-    const mode = isCreditor ? 'P' : 'G';
-    const draft = makeEmptyDraft(raw, date);
-    draft.mode = mode;
-    draft.voucherModes = [mode];
-    draft.partyCode = mainParty.partyCode;
-    draft.partyName = mainParty.canonicalName;
-    draft.amount = round2(amount);
-    draft.source = source;
-    draft.splits = [{ kind: 'PRINCIPAL', amount: round2(amount) }];
-    draft.passThrough = {
-      intermediaryCode: intermediary.partyCode,
-      intermediaryName: intermediary.canonicalName,
-      narrationOnly: true,
-    };
-    draft.remark = `${isCreditor ? 'Paid to' : 'Given to'} ${mainParty.canonicalName} via ${intermediary.canonicalName}`;
-
-    if (!source) {
-      draft.missingFields = ['source'];
-      return {
-        status: 'needs_clarification',
-        draft,
-        question: {
-          field: 'source',
-          text: `Which account funded this ${formatINR(amount)} payment to ${mainParty.canonicalName} via ${intermediary.canonicalName}?`,
-          options: ['Cash (CASH)', 'Axis Bank (AXIS)', 'UCO Bank (UCO)', 'Cancel'],
-          recommended: 'Cash (CASH)',
-        },
-        error: null,
-        engine: 'shorthand',
+    if (matchedParties.length >= 2 || (beforeParties.length > 0 && afterParties.length > 0)) {
+      const amount = nums[0];
+      if (!amount || amount <= 0) {
+        return {
+          status: 'invalid',
+          draft: null,
+          question: null,
+          error: { code: 'INVALID_AMOUNT', message: 'Pass-through entry requires a positive amount.' },
+          engine: 'shorthand',
+        };
+      }
+      const mainParty = beforeParties[0] || matchedParties[0];
+      const intermediary = afterParties[0] || matchedParties[1];
+      if (!mainParty || !intermediary || mainParty.partyCode === intermediary.partyCode) {
+        return {
+          status: 'invalid',
+          draft: null,
+          question: null,
+          error: { code: 'UNPARSEABLE_PROMPT', message: 'Pass-through entry requires two distinct parties.' },
+          engine: 'shorthand',
+        };
+      }
+      const source = accounts[0] || null;
+      const isCreditor = mainParty.type === 'Creditor';
+      const mode = isCreditor ? 'P' : 'G';
+      const draft = makeEmptyDraft(raw, date);
+      draft.mode = mode;
+      draft.voucherModes = [mode];
+      draft.partyCode = mainParty.partyCode;
+      draft.partyName = mainParty.canonicalName;
+      draft.amount = round2(amount);
+      draft.source = source;
+      draft.splits = [{ kind: 'PRINCIPAL', amount: round2(amount) }];
+      draft.passThrough = {
+        intermediaryCode: intermediary.partyCode,
+        intermediaryName: intermediary.canonicalName,
+        narrationOnly: true,
       };
+      draft.remark = `${isCreditor ? 'Paid to' : 'Given to'} ${mainParty.canonicalName} via ${intermediary.canonicalName}`;
+
+      if (!source) {
+        draft.missingFields = ['source'];
+        return {
+          status: 'needs_clarification',
+          draft,
+          question: {
+            field: 'source',
+            text: `Which account funded this ${formatINR(amount)} payment to ${mainParty.canonicalName} via ${intermediary.canonicalName}?`,
+            options: ['Cash (CASH)', 'Axis Bank (AXIS)', 'UCO Bank (UCO)', 'Cancel'],
+            recommended: 'Cash (CASH)',
+          },
+          error: null,
+          engine: 'shorthand',
+        };
+      }
+      return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
     }
-    return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
   }
 
   // 6. Ambiguous "<PartyA> paid <PartyB> <amount>" (e.g. "Sourabh paid Papa 10000")
@@ -491,8 +527,8 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     };
   }
 
-  // 8. Standalone Interest Received ("2000 interest Billu cash")
-  if (/\binterest\b|\bint\b/i.test(raw) && !pSplitMatch && matchedParties.length === 1) {
+  // 8. Standalone Interest Paid (IP) or Interest Received (I)
+  if ((/\binterest\b|\bint\b|\bIP\b/i.test(raw)) && !pSplitMatch && matchedParties.length === 1) {
     const amount = nums[0];
     if (!amount || amount <= 0) {
       return {
@@ -504,6 +540,37 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
       };
     }
     const party = matchedParties[0];
+    const isInterestPaid = new RegExp(`^\\s*${datePrefix}IP\\b|\\bpaid\\b|\\bpay\\b|\\bexpense\\b`, 'i').test(raw) || party.type === 'Creditor';
+    if (isInterestPaid) {
+      const source = accounts[0] || null;
+      const draft = makeEmptyDraft(raw, date);
+      draft.mode = 'IP';
+      draft.voucherModes = ['IP'];
+      draft.partyCode = party.partyCode;
+      draft.partyName = party.canonicalName;
+      draft.amount = round2(amount);
+      draft.source = source;
+      draft.splits = [{ kind: 'INTEREST', amount: round2(amount), interestTreatment: source ? 'EXPENSE_PAID' : 'EXPENSE_ACCRUED' }];
+      draft.remark = `${formatINR(amount)} interest ${source ? `paid by ${source}` : 'accrued'} to ${party.canonicalName}`;
+      draft.netPositionWarning = `Net position decreases by ${formatINR(amount)} (interest expense).`;
+      if (!source) {
+        draft.missingFields = ['source'];
+        return {
+          status: 'needs_clarification',
+          draft,
+          question: {
+            field: 'source',
+            text: `Which account paid ${formatINR(amount)} interest to ${party.canonicalName}?`,
+            options: ['Cash (CASH)', 'Axis Bank (AXIS)', 'UCO Bank (UCO)', 'Cancel'],
+            recommended: 'Cash (CASH)',
+          },
+          error: null,
+          engine: 'shorthand',
+        };
+      }
+      return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
+    }
+
     const pBal = balances.partyBalances.find((p) => p.partyCode === party.partyCode);
     const pendingInt = pBal?.interestReceivable || 0;
     const source = accounts[0] || 'CASH';
@@ -555,7 +622,7 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     const party = matchedParties[0];
     const pAmt = pSplitMatch ? round2(Number(pSplitMatch[1])) : 0;
     const iAmt = iSplitMatch ? round2(Number(iSplitMatch[1])) : 0;
-    const totalAmt = round2(nums[0] || pAmt + iAmt);
+    const totalAmt = round2(nums.length > 0 ? nums[0] : pAmt + iAmt);
     const source = accounts[0] || null;
 
     if (totalAmt <= 0 || Math.abs(pAmt + iAmt - totalAmt) > 0.009) {
@@ -656,9 +723,9 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     const pBal = balances.partyBalances.find((p) => p.partyCode === party.partyCode);
     const pendingInt = pBal?.interestReceivable || 0;
 
-    const explicitR = /^\s*(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+)?R\b|\b(ne diye|se mile|gave me|rec|received)\b/i.test(raw);
-    const explicitG = /^\s*(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+)?G\b|\b(ko diye|diya|loaned|lent)\b/i.test(raw);
-    const explicitB = /^\s*(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+)?B\b|\b(borrowed|borrowing)\b/i.test(raw);
+    const explicitR = new RegExp(`^\\s*${datePrefix}R\\b|\\b(ne diye|se mile|gave me|rec|received)\\b`, 'i').test(raw);
+    const explicitG = new RegExp(`^\\s*${datePrefix}G\\b|\\b(ko diye|diya|loaned|lent)\\b`, 'i').test(raw);
+    const explicitB = new RegExp(`^\\s*${datePrefix}B\\b|\\b(borrowed|borrowing)\\b`, 'i').test(raw);
 
     if (explicitR && source) {
       const draft = makeEmptyDraft(raw, date);

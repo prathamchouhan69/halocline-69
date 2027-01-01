@@ -66,10 +66,12 @@ export function DashboardView({
     .sort((x, y) => y.principalPayable - x.principalPayable);
   const maxCreditor = Math.max(...creditors.map((c) => c.principalPayable), 1);
 
-  // Assets vs Liabilities SVG chart data
-  const assetsExcl = round2(b.debtorsPrincipal + Math.max(0, b.totalLiquid));
+  // Assets vs Liabilities SVG chart data (negative liquid total moves to liabilities so Assets - Liabilities === Net)
+  const liquidAsset = Math.max(0, b.totalLiquid);
+  const liquidOverdraft = Math.max(0, -b.totalLiquid);
+  const assetsExcl = round2(b.debtorsPrincipal + liquidAsset);
   const assetsIncl = round2(assetsExcl + b.confirmedInterestReceivable);
-  const liabilities = round2(b.creditorsPrincipal + b.interestPayable);
+  const liabilities = round2(b.creditorsPrincipal + b.interestPayable + liquidOverdraft);
   const maxBar = Math.max(assetsIncl, liabilities, 1);
 
   // Live journal-derived daily net position trend (zero illustrative values)
@@ -90,7 +92,9 @@ export function DashboardView({
     132 - ((v - minTrend) / Math.max(maxTrend - minTrend, 1)) * 96;
   const svgPoints = trendPoints.map((pt, i) => `${trendX(i)},${trendY(pt.value)}`).join(' ');
 
-  // Liquid Split Donut math
+  // Liquid Split Donut math (exact circumference 2 * pi * r for r = 40)
+  const donutCircumference = 2 * Math.PI * 40;
+  const hasNegativeLiquid = b.cash < 0 || b.axis < 0 || b.uco < 0;
   const liquidPos = [
     { label: 'Cash', val: Math.max(0, b.cash), color: 'var(--color-signal-accent)' },
     { label: 'Axis', val: Math.max(0, b.axis), color: 'var(--color-signal-cyan)' },
@@ -100,8 +104,8 @@ export function DashboardView({
   let cumulative = 0;
   const donutSegs = liquidPos.map((seg) => {
     const frac = seg.val / liquidSum;
-    const dash = frac * 251.2;
-    const offset = -cumulative * 251.2;
+    const dash = frac * donutCircumference;
+    const offset = -cumulative * donutCircumference;
     cumulative += frac;
     return { ...seg, dash, offset };
   });
@@ -146,19 +150,19 @@ export function DashboardView({
   const wfY = (v: number) =>
     Math.min(wfChartBottom, Math.max(wfChartTop, wfChartBottom - ((v - wfMin) / wfRange) * wfChartHeight));
 
-  // Interest Status Donut math
-  const intExpCombined = round2(b.interestExpense + b.interestPayable);
+  // Interest Status Donut math (keep Expense P&L separate from unpaid Payable to avoid double-counting accruals)
   const interestSlices = [
     { label: 'Confirmed Pending Rec.', val: Math.max(0, b.confirmedInterestReceivable), color: 'var(--color-signal-accent)' },
     { label: 'Fresh Int. Income', val: Math.max(0, b.interestIncome), color: 'var(--color-signal-cyan)' },
-    { label: 'Int. Expense / Payable', val: Math.max(0, intExpCombined), color: 'var(--color-signal-rose)' },
+    { label: 'Int. Expense (P&L)', val: Math.max(0, b.interestExpense), color: 'var(--color-signal-rose)' },
+    { label: 'Int. Payable (Unpaid)', val: Math.max(0, b.interestPayable), color: 'var(--color-signal-amber)' },
   ];
   const intSum = Math.max(interestSlices.reduce((s, x) => s + x.val, 0), 1);
   let intCum = 0;
   const intSegs = interestSlices.map((seg) => {
     const frac = seg.val / intSum;
-    const dash = frac * 251.2;
-    const offset = -intCum * 251.2;
+    const dash = frac * donutCircumference;
+    const offset = -intCum * donutCircumference;
     intCum += frac;
     return { ...seg, dash, offset };
   });
@@ -366,7 +370,9 @@ export function DashboardView({
 
         <section className="bg-white border border-slate-200 rounded-xl p-5">
           <h3 className="text-sm font-semibold text-slate-900">Liquid Split</h3>
-          <p className="text-xs text-slate-500 mt-0.5 mb-3">Positive liquid balances distribution</p>
+          <p className="text-xs text-slate-500 mt-0.5 mb-3">
+            {hasNegativeLiquid ? 'Positive accounts shown in ring; overdraft in liabilities' : 'Positive liquid balances distribution'}
+          </p>
           <div className="flex flex-wrap items-center gap-5">
             <svg viewBox="0 0 110 110" className="w-28 h-28 shrink-0 -rotate-90" role="img" aria-label="Liquid account split donut">
               <circle cx="55" cy="55" r="40" fill="none" stroke="var(--color-signal-track)" strokeWidth="14" />
@@ -379,7 +385,7 @@ export function DashboardView({
                   fill="none"
                   stroke={seg.color}
                   strokeWidth="14"
-                  strokeDasharray={`${seg.dash} 251.2`}
+                  strokeDasharray={`${seg.dash} ${donutCircumference}`}
                   strokeDashoffset={seg.offset}
                 />
               ))}
@@ -519,7 +525,7 @@ export function DashboardView({
                       fill="none"
                       stroke={seg.color}
                       strokeWidth="14"
-                      strokeDasharray={`${seg.dash} 251.2`}
+                      strokeDasharray={`${seg.dash} ${donutCircumference}`}
                       strokeDashoffset={seg.offset}
                     />
                   ) : null,
@@ -622,12 +628,12 @@ export function DashboardView({
           if (accrualRoleFilter === 'creditor') return row.role === 'Creditor' || row.role === 'Both';
           return true;
         });
-        const totalOnLedgerInt = Math.max(
-          round2(interestAccrual.totalDebtorInterestOwed + interestAccrual.totalCreditorInterestOwed),
-          1,
-        );
-        const debtorSharePct = Math.round((interestAccrual.totalDebtorInterestOwed / totalOnLedgerInt) * 100);
-        const creditorSharePct = Math.round((interestAccrual.totalCreditorInterestOwed / totalOnLedgerInt) * 100);
+        const rawOnLedgerInt = round2(interestAccrual.totalDebtorInterestOwed + interestAccrual.totalCreditorInterestOwed);
+        const totalOnLedgerInt = Math.max(rawOnLedgerInt, 1);
+        const debtorSharePct = rawOnLedgerInt > 0
+          ? Math.round((interestAccrual.totalDebtorInterestOwed / rawOnLedgerInt) * 100)
+          : 0;
+        const creditorSharePct = rawOnLedgerInt > 0 ? 100 - debtorSharePct : 0;
 
         return (
           <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
@@ -704,9 +710,11 @@ export function DashboardView({
                   {formatINR(interestAccrual.offLedgerMemoTotal)}
                 </div>
                 <div className="text-[11px] text-amber-700 mt-0.5">
-                  {interestAccrual.monthlyRunRatePayable > 0
-                    ? `${formatINR(interestAccrual.monthlyRunRatePayable)}/mo payable`
-                    : `${formatINR(interestAccrual.monthlyRunRateReceivable)}/mo rec.`}
+                  {interestAccrual.monthlyRunRatePayable > 0 && interestAccrual.monthlyRunRateReceivable > 0
+                    ? `${formatINR(interestAccrual.monthlyRunRateReceivable)}/mo rec. · ${formatINR(interestAccrual.monthlyRunRatePayable)}/mo pay.`
+                    : interestAccrual.monthlyRunRatePayable > 0
+                      ? `${formatINR(interestAccrual.monthlyRunRatePayable)}/mo payable`
+                      : `${formatINR(interestAccrual.monthlyRunRateReceivable)}/mo rec.`}
                   {' · off-ledger'}
                 </div>
               </div>

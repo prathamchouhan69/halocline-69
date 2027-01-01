@@ -172,7 +172,7 @@ export function buildInterestReminders(
       (m) =>
         m.status === 'PROMOTED' &&
         m.dueDate.slice(0, 7) === dueDate.slice(0, 7) &&
-        m.party.trim().toLowerCase() === party.canonicalName.trim().toLowerCase(),
+        findMatchingParty(m, balances)?.partyCode === party.partyCode,
     );
     if (alreadyPromoted) {
       dueDate = getNextMonthlyCycleDate(dueDate, dueDay);

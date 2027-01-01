@@ -186,3 +186,40 @@ test('buildDailyNetTrend and buildMonthlyPnL derive figures strictly from Journa
   assert.equal(jan.netOperatingResult, 1500);
 });
 
+test('passbook and statement ignore non-POSTED lines and WhatsApp never masks negative balances as ₹0', () => {
+  const st = createInitialLedgerState();
+  st.journal.push({
+    journalLineId: 'J-VOID-1',
+    voucherId: 'V-VOID',
+    date: '2027-01-02',
+    time: '09:00:00',
+    lineNo: 1,
+    accountCode: 'CASH',
+    accountName: 'Cash in Hand',
+    partyCode: 'P0002',
+    debit: 99999,
+    credit: 0,
+    principal: 0,
+    interest: 0,
+    expense: 0,
+    source: 'CASH',
+    destination: '',
+    remark: 'Voided',
+    status: 'REVERSED' as 'POSTED',
+    reversalFlag: false,
+    originalJournalLineId: '',
+    reference: '',
+  });
+  assert.equal(buildAccountPassbook(st, 'CASH').closingBalance, 102500);
+  assert.equal(buildPartyStatement(st, 'P0002')?.totalDebit, 50000);
+
+  const overpay = parseShorthandPrompt('R Anubhav 3000 C', st);
+  const posted = postDraft(overpay.draft!, st, { rawPrompt: 'R Anubhav 3000 C' });
+  assert.equal(posted.ok, true);
+  const stmt = buildPartyStatement(posted.state, 'P0015')!;
+  const wa = formatPartyWhatsAppText(stmt);
+  assert.equal(wa.includes('Settled at ₹0'), false);
+  assert.equal(wa.includes('-₹1,000'), true);
+});
+
+

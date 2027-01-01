@@ -108,15 +108,18 @@ test('toFirestoreVoucher enforces valid ISO date and clamps remarks', () => {
 });
 
 test('buildAuditId produces deterministic rule-safe IDs and isStarterUntouchedState detects starter ledger', () => {
-  const id = buildAuditId(0, {
+  const entry = {
     timestamp: '2026-12-29T10:11:12.000Z',
     action: 'OPENING',
     promptId: '',
     voucherId: 'V-1',
     user: 'owner',
     details: 'ok',
-  });
+  };
+  const id = buildAuditId(0, entry);
   assert.match(id, /^[a-zA-Z0-9_-]+$/);
+  assert.equal(buildAuditId(42, entry), id);
+  assert.notEqual(buildAuditId(0, { ...entry, details: 'other' }), id);
   const starter = createInitialLedgerState();
   assert.equal(isStarterUntouchedState(starter), true);
   starter.vouchers.push({ ...starter.vouchers[0], voucherId: 'V-2', mode: 'R' });

@@ -978,7 +978,11 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
           }
           const dueDayNum = Math.max(1, Math.min(31, Number(calcDueDay) || 1));
           const dueDate = getNextDueDate(state.controls.openingDate, dueDayNum);
-          const memoId = `MEMO-${String(state.futureMemos.length + 1).padStart(4, '0')}`;
+          const nextMemoSeq = state.futureMemos.reduce((max, m) => {
+            const match = /^MEMO-(\d+)$/i.exec(m.memoId || '');
+            return match ? Math.max(max, Number(match[1])) : max;
+          }, 0) + 1;
+          const memoId = `MEMO-${String(nextMemoSeq).padStart(4, '0')}`;
           const partyName = selectedCalcParty?.canonicalName || 'Interest Memo';
           const newMemo: FutureMemoRecord = {
             memoId,

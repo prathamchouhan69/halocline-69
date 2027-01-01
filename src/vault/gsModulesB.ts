@@ -97,8 +97,14 @@ const Validator = {
       const toP = PartyEngine.findByCode(draft.toPartyCode);
       if (!fromP || !toP || fromP.partyCode === toP.partyCode) errors.push('Offset requires two distinct parties.');
       else {
-        lines.push({ accountCode: 'DEBTOR_PRIN', accountName: toP.canonicalName + ' — Offset', partyCode: toP.partyCode, debit: amount, credit: 0, principal: amount, interest: 0, expense: 0, source: '', destination: '', remark: remark + ' [Offset]' });
-        lines.push({ accountCode: 'DEBTOR_PRIN', accountName: fromP.canonicalName + ' — Offset', partyCode: fromP.partyCode, debit: 0, credit: amount, principal: amount, interest: 0, expense: 0, source: '', destination: '', remark: remark + ' [Offset]' });
+        const allBals = PartyEngine.getAllWithBalances();
+        const fromBal = allBals.find(p => p.partyCode === fromP.partyCode);
+        const toBal = allBals.find(p => p.partyCode === toP.partyCode);
+        const isReimb = /own money|reimburse/i.test(remark);
+        const toIsCred = Boolean((toBal && toBal.principalPayable > 0 && toBal.principalReceivable === 0) || (toBal && toBal.principalPayable === 0 && toBal.principalReceivable === 0 && toP.type === 'Creditor'));
+        const fromIsCred = Boolean(isReimb || (fromBal && fromBal.principalPayable > 0 && fromBal.principalReceivable === 0) || (fromBal && fromBal.principalPayable === 0 && fromBal.principalReceivable === 0 && fromP.type === 'Creditor'));
+        lines.push({ accountCode: toIsCred ? 'CREDITOR_PRIN' : 'DEBTOR_PRIN', accountName: toP.canonicalName + ' — Offset', partyCode: toP.partyCode, debit: amount, credit: 0, principal: amount, interest: 0, expense: 0, source: '', destination: '', remark: remark + ' [Offset]' });
+        lines.push({ accountCode: fromIsCred ? 'CREDITOR_PRIN' : 'DEBTOR_PRIN', accountName: fromP.canonicalName + ' — Offset', partyCode: fromP.partyCode, debit: 0, credit: amount, principal: amount, interest: 0, expense: 0, source: '', destination: '', remark: remark + ' [Offset]' });
       }
     }
 
@@ -297,9 +303,14 @@ const ReversalEngine = {
       if (!reason) throw new Error('Reason is required for reversal.');
       const jSh = getSpreadsheet_().getSheetByName('Journal');
       const vSh = getSpreadsheet_().getSheetByName('Vouchers');
+      const vRowsCheck = vSh.getRange(2, 1, Math.max(0, vSh.getLastRow() - 1), 25).getValues();
+      const origV = vRowsCheck.find(r => String(r[0]) === String(originalVoucherId));
+      if (!origV) throw new Error('Original voucher not found: ' + originalVoucherId);
+      if (String(origV[4]) === 'OPENING') throw new Error('Opening balance voucher cannot be reversed.');
+      if (String(origV[21]) === 'YES') throw new Error('Voucher is already reversed: ' + originalVoucherId);
       const jRows = jSh.getRange(2, 1, Math.max(0, jSh.getLastRow() - 1), 20).getValues();
       const origLines = jRows.filter(r => String(r[1]) === String(originalVoucherId));
-      if (!origLines.length) throw new Error('Original voucher not found: ' + originalVoucherId);
+      if (!origLines.length) throw new Error('Original voucher lines not found: ' + originalVoucherId);
 
       const dateStr = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
       const timeStr = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'HH:mm:ss');

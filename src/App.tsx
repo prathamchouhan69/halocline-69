@@ -626,12 +626,12 @@ function WorkspaceShell() {
             aria-pressed={privacyMode}
             aria-label={privacyMode ? 'Show rupee amounts' : 'Blur rupee amounts for privacy'}
             title={privacyMode ? 'Show amounts' : 'Privacy mode (blur amounts)'}
-            className={`${subtleButton} min-w-11 max-sm:px-2.5`}
+            className={`${subtleButton} min-w-11 max-[460px]:hidden max-sm:px-2.5`}
           >
             <Mark name={privacyMode ? 'eyeOff' : 'eye'} className={`size-[17px] ${privacyMode ? 'text-signal-accent' : 'text-signal-muted'}`} />
             <span className="hidden lg:inline">{privacyMode ? copy.header.hidden : copy.header.privacy}</span>
           </button>
-          <button ref={searchButton} type="button" onClick={openSearch} aria-label="Find a page" aria-keyshortcuts="Control+K Meta+K" className={`${subtleButton} min-w-11 max-sm:px-2.5`}><Mark name="search" className="size-[17px] text-signal-muted" /><span className="hidden sm:inline">{copy.header.find}</span><kbd className="ml-1 hidden rounded border border-signal-line px-1.5 font-mono text-xs text-signal-muted lg:inline">⌘K</kbd></button>
+          <button ref={searchButton} type="button" onClick={openSearch} aria-label="Find a page" aria-keyshortcuts="Control+K Meta+K" className={`${subtleButton} min-w-11 max-[460px]:hidden max-sm:px-2.5`}><Mark name="search" className="size-[17px] text-signal-muted" /><span className="hidden sm:inline">{copy.header.find}</span><kbd className="ml-1 hidden rounded border border-signal-line px-1.5 font-mono text-xs text-signal-muted lg:inline">⌘K</kbd></button>
           <button
             type="button"
             onClick={openSheets}

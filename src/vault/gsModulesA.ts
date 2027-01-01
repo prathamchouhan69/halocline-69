@@ -317,7 +317,16 @@ const AccountEngine = {
   },
 
   round2(num) {
-    return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+    const val = Number(num);
+    if (!isFinite(val) || Math.abs(val) < 1e-12) return 0;
+    const sign = val < 0 ? -1 : 1;
+    const abs = Math.abs(val);
+    const str = abs.toString();
+    const shifted = (str.indexOf('e') !== -1 || str.indexOf('E') !== -1)
+      ? Math.round(abs * 100 + 1e-10)
+      : Math.round(Number(str + 'e+2'));
+    const rounded = (sign * shifted) / 100;
+    return Object.is(rounded, -0) ? 0 : rounded;
   }
 };
 `,

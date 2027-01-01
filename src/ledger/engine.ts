@@ -87,12 +87,23 @@ export function summarizeJournalRange(lines: JournalLine[]): {
 }
 
 export function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(value)) return 0;
+  if (Math.abs(value) < 1e-12) return 0;
+  const sign = value < 0 ? -1 : 1;
+  const abs = Math.abs(value);
+  const str = abs.toString();
+  const shifted =
+    str.includes('e') || str.includes('E')
+      ? Math.round(abs * 100 + 1e-10)
+      : Math.round(Number(`${str}e+2`));
+  const rounded = (sign * shifted) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 export function formatINR(value: number, showDecimals = false): string {
-  const neg = value < 0;
-  const abs = Math.abs(round2(value));
+  const rounded = round2(value);
+  const neg = rounded < 0;
+  const abs = Math.abs(rounded);
   const hasPaise = showDecimals || Math.abs(abs - Math.round(abs)) > 0.001;
   const formatted = abs.toLocaleString('en-IN', {
     minimumFractionDigits: hasPaise ? 2 : 0,
@@ -385,7 +396,7 @@ export function buildJournalLines(draft: VoucherDraft, state: LedgerState): { li
         lines.push({
           accountCode: isAccrued ? 'INT_REC' : 'INT_INC',
           accountName: isAccrued ? `${party!.canonicalName} — Confirmed Interest Receivable` : 'Interest Income',
-          partyCode: isAccrued ? party!.partyCode : party!.partyCode,
+          partyCode: party!.partyCode,
           debit: 0,
           credit: spAmt,
           principal: 0,
@@ -723,8 +734,16 @@ export function buildJournalLines(draft: VoucherDraft, state: LedgerState): { li
     const balances = computeBalances(state);
     const toBal = balances.partyBalances.find((p) => p.partyCode === toParty!.partyCode);
     const fromBal = balances.partyBalances.find((p) => p.partyCode === fromParty!.partyCode);
-    const targetIsCreditor = toBal && toBal.principalPayable > 0 && toBal.principalReceivable === 0;
-    const sourceIsCreditor = fromBal && fromBal.principalPayable > 0 && fromBal.principalReceivable === 0;
+    const isReimbursement = /own money|reimburse/i.test(remark);
+    const targetIsCreditor = Boolean(
+      (toBal && toBal.principalPayable > 0 && toBal.principalReceivable === 0) ||
+      (toBal && toBal.principalPayable === 0 && toBal.principalReceivable === 0 && toParty!.type === 'Creditor'),
+    );
+    const sourceIsCreditor = Boolean(
+      isReimbursement ||
+      (fromBal && fromBal.principalPayable > 0 && fromBal.principalReceivable === 0) ||
+      (fromBal && fromBal.principalPayable === 0 && fromBal.principalReceivable === 0 && fromParty!.type === 'Creditor'),
+    );
 
     lines.push(
       {
@@ -1058,10 +1077,15 @@ export function postDraft(
 
   // Handle Daily Close (CLOSE)
   if (draft.mode === 'CLOSE' && draft.closeCounts?.length) {
+    for (const entry of draft.closeCounts) {
+      if (!Number.isFinite(Number(entry.actual))) {
+        return { ok: false, error: `Invalid closing count for ${entry.account}. Enter a finite number.`, state };
+      }
+    }
     let nextState = state;
     const summaries: string[] = [];
     for (const entry of draft.closeCounts) {
-      const res = reconcileAccount(draft.date || OPENING_DATE, entry.account, entry.actual, nextState, nowIso);
+      const res = reconcileAccount(draft.date || OPENING_DATE, entry.account, Number(entry.actual), nextState, nowIso);
       nextState = res.state;
       summaries.push(`${entry.account}: ${res.status === 'RECONCILED' ? 'Reconciled' : `Unreconciled (${formatINR(res.difference)})`}`);
     }
@@ -1124,15 +1148,34 @@ export function postDraft(
     };
   });
 
-  const principalTotal = round2(
+  const splitPrincipal = round2(
     (draft.splits || []).filter((s) => s.kind === 'PRINCIPAL').reduce((s, x) => s + Number(x.amount), 0),
   );
-  const interestTotal = round2(
+  const splitInterest = round2(
     (draft.splits || []).filter((s) => s.kind === 'INTEREST').reduce((s, x) => s + Number(x.amount), 0),
   );
-  const expenseTotal = round2(
+  const splitExpense = round2(
     (draft.splits || []).filter((s) => s.kind === 'EXPENSE').reduce((s, x) => s + Number(x.amount), 0),
   );
+  const hasSplits = (draft.splits || []).length > 0;
+  const principalTotal =
+    draft.mode === 'X'
+      ? preview.totalDebit
+      : hasSplits
+        ? splitPrincipal
+        : draft.mode === 'G' || draft.mode === 'P' || draft.mode === 'B' || draft.mode === 'R'
+          ? preview.totalDebit
+          : 0;
+  const interestTotal = hasSplits
+    ? splitInterest
+    : draft.mode === 'I' || draft.mode === 'IP'
+      ? preview.totalDebit
+      : 0;
+  const expenseTotal = hasSplits
+    ? splitExpense
+    : draft.mode === 'E'
+      ? preview.totalDebit
+      : 0;
 
   const party = findPartyByCode(draft.partyCode, state);
   const fromParty = findPartyByCode(draft.fromPartyCode, state);
@@ -1414,6 +1457,9 @@ export function reconcileAccount(
   state: LedgerState,
   nowIso = new Date().toISOString(),
 ): { status: 'RECONCILED' | 'UNRECONCILED'; difference: number; state: LedgerState; diffId?: string } {
+  if (!Number.isFinite(actualCount)) {
+    throw new Error(`Invalid actual closing count for ${account}: must be a finite number.`);
+  }
   const balances = computeBalances(state);
   const calculated = account === 'CASH' ? balances.cash : account === 'AXIS' ? balances.axis : balances.uco;
   const actual = round2(actualCount);

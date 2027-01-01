@@ -52,7 +52,10 @@ export function generateDueInterestMemos(
   const existingKeys = new Set(
     state.futureMemos.map((m) => `${m.party.trim().toLowerCase()}::${m.dueDate}`),
   );
-  let seq = state.futureMemos.length;
+  let seq = state.futureMemos.reduce((max, m) => {
+    const match = /^MEMO-(\d+)$/i.exec(m.memoId || '');
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
   const created: FutureMemoRecord[] = [];
 
   for (const p of partyBalances) {
@@ -227,16 +230,24 @@ function matchPartyInText(text: string, parties: PartyRecord[]): PartyRecord | n
   return candidates[0]?.party ?? null;
 }
 
+function isValidSmsDate(y: number, mo: number, d: number): boolean {
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 2020 || y > 2035) return false;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+
 function extractSmsDate(text: string, fallbackIso: string): string {
   const iso = /\b(20\d{2})-(\d{2})-(\d{2})\b/.exec(text);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  if (iso && isValidSmsDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))) {
+    return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  }
   const dmy = /\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b/.exec(text);
   if (dmy) {
     const d = Number(dmy[1]);
     const mo = Number(dmy[2]);
     let y = Number(dmy[3]);
     if (y < 100) y += 2000;
-    if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12 && y >= 2020 && y <= 2035) {
+    if (isValidSmsDate(y, mo, d)) {
       return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     }
   }

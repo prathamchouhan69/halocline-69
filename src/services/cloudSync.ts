@@ -7,8 +7,13 @@ import {
   limit,
   query,
   serverTimestamp,
+  startAfter,
   where,
   writeBatch,
+  type DocumentData,
+  type Query,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
   type WriteBatch,
 } from 'firebase/firestore';
 import { computeBalances } from '../ledger/engine';
@@ -41,9 +46,19 @@ export function clampStr(val: unknown, maxLen: number): string {
   return String(val ?? '').slice(0, maxLen);
 }
 
-export function buildAuditId(index: number, entry: AuditLogEntry): string {
+function hashContent(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36).padStart(7, '0');
+}
+
+export function buildAuditId(_index: number, entry: AuditLogEntry): string {
   const stamp = sanitizeId((entry.timestamp || '').slice(0, 24), 't');
-  return sanitizeId(`AUD-${String(index + 1).padStart(4, '0')}-${stamp}`, `AUD-${index + 1}`);
+  const sig = hashContent(`${entry.timestamp}|${entry.action}|${entry.promptId}|${entry.voucherId}|${entry.user}|${entry.details}`);
+  return sanitizeId(`AUD-${stamp}-${sig}`, `AUD-${sig}`);
 }
 
 export function toFirestoreControls(c: LedgerControls) {
@@ -549,22 +564,38 @@ const SUBCOLLECTIONS = [
   'auditLog',
 ] as const;
 
+async function loadAllDocs(uid: string, sub: (typeof SUBCOLLECTIONS)[number]): Promise<Array<{ id: string; data: Record<string, unknown>; ref: QueryDocumentSnapshot['ref'] }>> {
+  const path = `users/${uid}/${sub}`;
+  const out: Array<{ id: string; data: Record<string, unknown>; ref: QueryDocumentSnapshot['ref'] }> = [];
+  let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+  try {
+    for (let page = 0; page < 50; page++) {
+      const q: Query<DocumentData> = cursor
+        ? query(collection(db, 'users', uid, sub), where('ownerId', '==', uid), startAfter(cursor), limit(QUERY_LIMIT))
+        : query(collection(db, 'users', uid, sub), where('ownerId', '==', uid), limit(QUERY_LIMIT));
+      const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+      for (const d of snap.docs) {
+        out.push({ id: d.id, data: d.data() as Record<string, unknown>, ref: d.ref });
+      }
+      if (snap.docs.length < QUERY_LIMIT) break;
+      cursor = snap.docs[snap.docs.length - 1];
+    }
+    return out;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
 async function deleteAllSubcollections(uid: string): Promise<void> {
   const ops: PendingOp[] = [];
   for (const sub of SUBCOLLECTIONS) {
-    const path = `users/${uid}/${sub}`;
-    try {
-      const q = query(collection(db, 'users', uid, sub), where('ownerId', '==', uid), limit(QUERY_LIMIT));
-      const snap = await getDocs(q);
-      for (const d of snap.docs) {
-        ops.push({
-          apply: (b) => b.delete(d.ref),
-          cacheKey: `${sub}/${d.id}`,
-          cacheValue: null,
-        });
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, path);
+    const docs = await loadAllDocs(uid, sub);
+    for (const d of docs) {
+      ops.push({
+        apply: (b) => b.delete(d.ref),
+        cacheKey: `${sub}/${d.id}`,
+        cacheValue: null,
+      });
     }
   }
   if (ops.length > 0) {
@@ -590,16 +621,7 @@ export async function pullLedgerFromCloud(
   if (!rootSnap.exists()) return null;
 
   const rootData = rootSnap.data() as Record<string, unknown>;
-  const loadSub = async (sub: (typeof SUBCOLLECTIONS)[number]) => {
-    const subPath = `users/${uid}/${sub}`;
-    try {
-      const q = query(collection(db, 'users', uid, sub), where('ownerId', '==', uid), limit(QUERY_LIMIT));
-      const snap = await getDocs(q);
-      return snap.docs.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, subPath);
-    }
-  };
+  const loadSub = (sub: (typeof SUBCOLLECTIONS)[number]) => loadAllDocs(uid, sub);
 
   const [
     partyDocs,

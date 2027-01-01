@@ -11,6 +11,7 @@ import {
   previewDraft,
   reconcileAccount,
   reverseVoucher,
+  round2,
   summarizeJournalRange,
   verifyOpeningBalance,
 } from './engine';
@@ -340,3 +341,95 @@ test('date range presets and filtering handle inclusive boundaries and inverted 
   assert.equal(sumEmpty.totalDebit, 0);
   assert.equal(sumEmpty.isBalanced, true);
 });
+
+test('360-audit regressions: symmetric rounding, parser word boundaries, off-ledger guard, same-party pass-through, and IP', () => {
+  assert.equal(round2(-1.005), -1.01);
+  assert.equal(Object.is(round2(-0), -0), false);
+
+  const state = createInitialLedgerState();
+
+  const bittuPayInt = parseShorthandPrompt('Paid Bittu 2700 interest cash', state);
+  assert.equal(bittuPayInt.status, 'complete');
+  assert.equal(bittuPayInt.draft?.mode, 'IP');
+  assert.equal(bittuPayInt.draft?.amount, 2700);
+
+  const bittuCard = parseShorthandPrompt('Paid Bittu 2 credit card 41000', state);
+  assert.equal(bittuCard.status, 'invalid');
+  assert.equal(bittuCard.error?.code, 'OFF_LEDGER_MEMO');
+
+  const unrelated41k = parseShorthandPrompt('R Rama 41000 C', state);
+  assert.equal(unrelated41k.status, 'complete');
+  assert.equal(unrelated41k.draft?.amount, 41000);
+
+  const samePass = parseShorthandPrompt('10000 Papa through Papa by Axis', state);
+  assert.equal(samePass.status, 'invalid');
+
+  const negParen = parseShorthandPrompt('R Rama (-5000) C', state);
+  assert.equal(negParen.status, 'invalid');
+  assert.equal(negParen.error?.code, 'INVALID_AMOUNT');
+
+  const subPaise = parseShorthandPrompt('E 100.123 cash tea', state);
+  assert.equal(subPaise.status, 'invalid');
+  assert.equal(subPaise.error?.code, 'INVALID_AMOUNT');
+
+  const bizExp = parseShorthandPrompt('E 500 business cash', state);
+  assert.equal(bizExp.status, 'complete');
+  assert.notEqual(bizExp.draft?.splits[0]?.category, 'Travel');
+
+  const teamExp = parseShorthandPrompt('E 500 team cash', state);
+  assert.equal(teamExp.status, 'complete');
+  assert.notEqual(teamExp.draft?.splits[0]?.category, 'Food');
+
+  const broomExp = parseShorthandPrompt('E 150 broom cash', state);
+  assert.equal(broomExp.status, 'complete');
+  assert.notEqual(broomExp.draft?.splits[0]?.category, 'Rent');
+
+  const isoH = parseShorthandPrompt('2027-01-03 H 2500 Axis', state);
+  assert.equal(isoH.status, 'pending_transfer');
+  assert.equal(isoH.draft?.date, '2027-01-03');
+
+  const badDate = parseShorthandPrompt('2027-02-30 R Rama 1000 C', state);
+  assert.equal(badDate.draft?.date, '2027-01-01');
+
+  // Math & rounding regressions
+  assert.equal(round2(35.855), 35.86);
+  assert.equal(round2(-35.855), -35.86);
+  assert.equal(round2(100000.005), 100000.01);
+  assert.equal(round2(-0.005), -0.01);
+  assert.equal(round2(Number.NaN), 0);
+  assert.equal(round2(Number.POSITIVE_INFINITY), 0);
+
+  const splitZero = parseShorthandPrompt('29/12 R Amit 0 C P10000 I2000', state);
+  assert.equal(splitZero.status, 'invalid');
+
+  assert.throws(() => reconcileAccount('2027-01-01', 'CASH', Number.NaN, state));
+
+  const offsetPosted = postDraft(
+    {
+      draftId: 'OFF-REG-1',
+      mode: 'X',
+      date: '2027-01-02',
+      partyCode: null,
+      partyName: null,
+      fromPartyCode: 'P0002',
+      toPartyCode: 'P0012',
+      amount: 5000,
+      source: null,
+      destination: null,
+      splits: [{ kind: 'OFFSET', amount: 5000 }],
+      remark: 'Offset Rama to Arpit',
+      voucherModes: ['X'],
+      passThrough: null,
+      reference: null,
+      originalVoucherId: null,
+      closeCounts: null,
+      netPositionWarning: null,
+      missingFields: [],
+    },
+    state,
+    { rawPrompt: 'Offset 5000' },
+  );
+  assert.equal(offsetPosted.ok, true);
+  assert.equal(offsetPosted.state.vouchers.find((v) => v.voucherId === offsetPosted.voucherId)?.principal, 5000);
+});
+
