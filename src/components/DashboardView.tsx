@@ -13,6 +13,7 @@ import { buildDailyNetTrend, buildMonthlyPnL } from '../ledger/extras';
 import { buildMonthlyInterestAccrualBreakdown } from '../ledger/upgrades';
 import { LedgerState } from '../ledger/types';
 import { DateRangeFilter } from './DateRangeFilter';
+import { AnimatedCount, AnimatedINR } from './ui';
 
 interface DashboardViewProps {
   state: LedgerState;
@@ -190,30 +191,39 @@ export function DashboardView({
     downloadText('RTA_by_KARM_Party_Master.csv', csv);
   };
 
-  const kpis: Array<{ label: string; value: string; note: string; accent?: string }> = [
-    { label: 'Net Incl. Confirmed Int.', value: formatINR(b.netInclConfirmedInterest), note: 'Confirmed · Journal derived', accent: 'text-[#0f5132]' },
-    { label: 'Net Excl. Interest', value: formatINR(b.netExclInterest), note: 'Confirmed · Assets minus liabilities' },
-    { label: 'Debtors Principal', value: formatINR(b.debtorsPrincipal), note: `${b.partyBalances.filter((p) => p.principalReceivable > 0).length} active debtors` },
-    { label: 'Creditors Principal', value: formatINR(b.creditorsPrincipal), note: `${b.partyBalances.filter((p) => p.principalPayable > 0).length} active creditors`, accent: 'text-red-700' },
-    { label: 'Total Liquid', value: formatINR(b.totalLiquid), note: 'Cash + Axis + UCO' },
-    { label: 'Cash', value: formatINR(b.cash), note: `Limit ${formatINR(state.controls.cashLimit)}` },
-    { label: 'Axis Bank', value: formatINR(b.axis), note: `Limit ${formatINR(state.controls.axisLimit)}` },
-    { label: 'UCO Bank', value: formatINR(b.uco), note: `Limit ${formatINR(state.controls.ucoLimit)}` },
-    { label: 'Confirmed Interest Rec.', value: formatINR(b.confirmedInterestReceivable), note: 'Confirmed pending accrual' },
+  const kpis: Array<{
+    label: string;
+    value: string;
+    numeric?: number;
+    kind?: 'currency' | 'count';
+    note: string;
+    accent?: string;
+  }> = [
+    { label: 'Net Incl. Confirmed Int.', value: formatINR(b.netInclConfirmedInterest), numeric: b.netInclConfirmedInterest, kind: 'currency', note: 'Confirmed · Journal derived', accent: 'text-[#0f5132]' },
+    { label: 'Net Excl. Interest', value: formatINR(b.netExclInterest), numeric: b.netExclInterest, kind: 'currency', note: 'Confirmed · Assets minus liabilities' },
+    { label: 'Debtors Principal', value: formatINR(b.debtorsPrincipal), numeric: b.debtorsPrincipal, kind: 'currency', note: `${b.partyBalances.filter((p) => p.principalReceivable > 0).length} active debtors` },
+    { label: 'Creditors Principal', value: formatINR(b.creditorsPrincipal), numeric: b.creditorsPrincipal, kind: 'currency', note: `${b.partyBalances.filter((p) => p.principalPayable > 0).length} active creditors`, accent: 'text-red-700' },
+    { label: 'Total Liquid', value: formatINR(b.totalLiquid), numeric: b.totalLiquid, kind: 'currency', note: 'Cash + Axis + UCO' },
+    { label: 'Cash', value: formatINR(b.cash), numeric: b.cash, kind: 'currency', note: `Limit ${formatINR(state.controls.cashLimit)}` },
+    { label: 'Axis Bank', value: formatINR(b.axis), numeric: b.axis, kind: 'currency', note: `Limit ${formatINR(state.controls.axisLimit)}` },
+    { label: 'UCO Bank', value: formatINR(b.uco), numeric: b.uco, kind: 'currency', note: `Limit ${formatINR(state.controls.ucoLimit)}` },
+    { label: 'Confirmed Interest Rec.', value: formatINR(b.confirmedInterestReceivable), numeric: b.confirmedInterestReceivable, kind: 'currency', note: 'Confirmed pending accrual' },
     {
       label: 'TBD Interest',
       value: b.tbdInterestParties.length > 0 ? '₹0' : 'Resolved',
       note: b.tbdInterestParties.length > 0 ? `${b.tbdInterestParties.join(', ')} unresolved` : 'All pending interest confirmed',
       accent: b.tbdInterestParties.length === 0 ? 'text-[#0f5132]' : 'text-amber-700',
     },
-    { label: 'Pending Transfers', value: String(pendingCount), note: 'Zero balance effect' },
-    { label: 'Unreconciled Count', value: String(unresolvedCount), note: `${resolvedCount} resolved` },
+    { label: 'Pending Transfers', value: String(pendingCount), numeric: pendingCount, kind: 'count', note: 'Zero balance effect' },
+    { label: 'Unreconciled Count', value: String(unresolvedCount), numeric: unresolvedCount, kind: 'count', note: `${resolvedCount} resolved` },
     {
       label: 'Memo / Off-Ledger',
       value: formatINR(memoTotal),
+      numeric: memoTotal,
+      kind: 'currency',
       note: promotedMemoCount > 0 ? `${promotedMemoCount} promoted to ledger` : 'Excluded from net position',
     },
-    { label: 'Total Expenses', value: formatINR(b.totalExpenses), note: 'Net-reducing expense lines' },
+    { label: 'Total Expenses', value: formatINR(b.totalExpenses), numeric: b.totalExpenses, kind: 'currency', note: 'Net-reducing expense lines' },
     {
       label: 'Journal Balance Check',
       value: b.isBalanced ? 'Balanced' : 'Mismatch',
@@ -284,7 +294,13 @@ export function DashboardView({
           <div key={k.label} className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="text-xs text-slate-500">{k.label}</div>
             <div className={`text-lg font-semibold font-mono tabular-nums mt-1 ${k.accent || 'text-slate-900'}`}>
-              {k.value}
+              {k.kind === 'currency' && k.numeric !== undefined ? (
+                <AnimatedINR value={k.numeric} />
+              ) : k.kind === 'count' && k.numeric !== undefined ? (
+                <AnimatedCount value={k.numeric} />
+              ) : (
+                k.value
+              )}
             </div>
             <div className="text-[11px] text-slate-400 mt-1">{k.note}</div>
           </div>
@@ -341,28 +357,28 @@ export function DashboardView({
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-slate-600">Assets Incl. Confirmed Int.</span>
-                <span className="font-mono tabular-nums font-medium">{formatINR(assetsIncl)}</span>
+                <span className="font-mono tabular-nums font-medium"><AnimatedINR value={assetsIncl} /></span>
               </div>
               <div className="h-3 rounded bg-slate-100 overflow-hidden">
-                <div className="h-full bg-signal-accent" style={{ width: `${(assetsIncl / maxBar) * 100}%` }} />
+                <div className="h-full bg-signal-accent transition-[width] duration-500 ease-out" style={{ width: `${(assetsIncl / maxBar) * 100}%` }} />
               </div>
             </div>
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-slate-600">Assets Excl. Interest</span>
-                <span className="font-mono tabular-nums font-medium">{formatINR(assetsExcl)}</span>
+                <span className="font-mono tabular-nums font-medium"><AnimatedINR value={assetsExcl} /></span>
               </div>
               <div className="h-3 rounded bg-slate-100 overflow-hidden">
-                <div className="h-full bg-signal-blue" style={{ width: `${(assetsExcl / maxBar) * 100}%` }} />
+                <div className="h-full bg-signal-blue transition-[width] duration-500 ease-out" style={{ width: `${(assetsExcl / maxBar) * 100}%` }} />
               </div>
             </div>
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-slate-600">Liabilities (Creditors + Int. Pay)</span>
-                <span className="font-mono tabular-nums font-medium text-red-700">{formatINR(liabilities)}</span>
+                <span className="font-mono tabular-nums font-medium text-red-700"><AnimatedINR value={liabilities} /></span>
               </div>
               <div className="h-3 rounded bg-slate-100 overflow-hidden">
-                <div className="h-full bg-signal-rose" style={{ width: `${(liabilities / maxBar) * 100}%` }} />
+                <div className="h-full bg-signal-rose transition-[width] duration-500 ease-out" style={{ width: `${(liabilities / maxBar) * 100}%` }} />
               </div>
             </div>
           </div>
@@ -401,7 +417,7 @@ export function DashboardView({
                     <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: item.color }} />
                     {item.label}
                   </span>
-                  <span className="font-mono tabular-nums font-medium text-slate-900">{formatINR(item.val)}</span>
+                  <span className="font-mono tabular-nums font-medium text-slate-900"><AnimatedINR value={item.val} /></span>
                 </div>
               ))}
             </div>
@@ -939,10 +955,10 @@ export function DashboardView({
                     {d.canonicalName}
                     {d.alert ? <span className="text-red-700 font-medium"> · {d.alert}</span> : ''}
                   </span>
-                  <span className="font-mono tabular-nums text-slate-900">{formatINR(d.principalReceivable)}</span>
+                  <span className="font-mono tabular-nums text-slate-900"><AnimatedINR value={d.principalReceivable} /></span>
                 </div>
                 <div className="h-2 rounded bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-[#0f5132]" style={{ width: `${(d.principalReceivable / maxDebtor) * 100}%` }} />
+                  <div className="h-full bg-[#0f5132] transition-[width] duration-500 ease-out" style={{ width: `${(d.principalReceivable / maxDebtor) * 100}%` }} />
                 </div>
               </div>
             ))}
@@ -956,10 +972,10 @@ export function DashboardView({
               <div key={c.partyCode}>
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-slate-800">{c.canonicalName}</span>
-                  <span className="font-mono tabular-nums text-red-700">{formatINR(c.principalPayable)}</span>
+                  <span className="font-mono tabular-nums text-red-700"><AnimatedINR value={c.principalPayable} /></span>
                 </div>
                 <div className="h-2 rounded bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-red-700" style={{ width: `${(c.principalPayable / maxCreditor) * 100}%` }} />
+                  <div className="h-full bg-red-700 transition-[width] duration-500 ease-out" style={{ width: `${(c.principalPayable / maxCreditor) * 100}%` }} />
                 </div>
               </div>
             ))}
@@ -971,19 +987,19 @@ export function DashboardView({
               <div>
                 <div className="text-slate-500">Fresh Int. Income</div>
                 <div className="font-mono tabular-nums font-medium text-emerald-700 mt-0.5">
-                  {formatINR(b.interestIncome)}
+                  <AnimatedINR value={b.interestIncome} />
                 </div>
               </div>
               <div>
                 <div className="text-slate-500">Interest Expense</div>
                 <div className="font-mono tabular-nums font-medium text-red-700 mt-0.5">
-                  {formatINR(b.interestExpense)}
+                  <AnimatedINR value={b.interestExpense} />
                 </div>
               </div>
               <div>
                 <div className="text-slate-500">Total Expenses</div>
                 <div className="font-mono tabular-nums font-medium text-slate-900 mt-0.5">
-                  {formatINR(b.totalExpenses)}
+                  <AnimatedINR value={b.totalExpenses} />
                 </div>
               </div>
             </div>

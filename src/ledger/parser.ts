@@ -17,26 +17,92 @@ import { OPENING_DATE } from './seed';
 const ACCOUNT_MAP: Record<string, LiquidAccountCode> = {
   c: 'CASH',
   cash: 'CASH',
+  hand: 'CASH',
+  rokda: 'CASH',
+  nagad: 'CASH',
   a: 'AXIS',
   axis: 'AXIS',
   u: 'UCO',
   uco: 'UCO',
+  mandideep: 'UCO',
 };
 
 const EXPENSE_CATEGORY_HINTS: Array<{ keywords: string[]; category: string }> = [
-  { keywords: ['diesel', 'petrol', 'fuel', 'gas', 'bike'], category: 'Fuel' },
-  { keywords: ['food', 'lunch', 'dinner', 'breakfast', 'chai', 'tea', 'coffee', 'snack'], category: 'Food' },
-  { keywords: ['travel', 'uber', 'auto', 'bus', 'train', 'flight', 'taxi', 'toll'], category: 'Travel' },
+  {
+    keywords: ['diesel', 'petrol', 'fuel', 'gas', 'cng', 'oil', 'puncture', 'tyre', 'wash', 'bike'],
+    category: 'Fuel',
+  },
+  {
+    keywords: [
+      'food', 'lunch', 'dinner', 'breakfast', 'chai', 'tea', 'coffee', 'snack', 'snacks',
+      'samosa', 'nashta', 'khana', 'hotel', 'restaurant', 'zomato', 'swiggy', 'milk', 'dudh',
+      'sabzi', 'vegetable', 'vegetables', 'fruit', 'fruits', 'grocery', 'groceries', 'kirana',
+      'ration', 'water', 'pani', 'juice', 'drink', 'blinkit', 'zepto',
+    ],
+    category: 'Food',
+  },
+  {
+    keywords: [
+      'travel', 'uber', 'ola', 'rapido', 'cab', 'auto', 'rickshaw', 'rikshaw', 'bus', 'train',
+      'flight', 'taxi', 'toll', 'metro', 'ticket', 'parking', 'fare', 'kiraya', 'freight',
+      'transport', 'courier', 'delivery',
+    ],
+    category: 'Travel',
+  },
   { keywords: ['rent', 'room'], category: 'Rent' },
-  { keywords: ['bill', 'electricity', 'recharge', 'wifi', 'internet', 'mobile', 'power'], category: 'Utilities' },
-  { keywords: ['repair', 'service', 'maintenance'], category: 'Repairs' },
-  { keywords: ['medical', 'doctor', 'medicine', 'pharmacy', 'hospital'], category: 'Medical' },
+  {
+    keywords: [
+      'bill', 'electricity', 'bijli', 'light', 'recharge', 'wifi', 'internet', 'broadband',
+      'mobile', 'phone', 'jio', 'airtel', 'power', 'cylinder',
+    ],
+    category: 'Utilities',
+  },
+  {
+    keywords: ['repair', 'repairs', 'service', 'maintenance', 'plumber', 'electrician', 'mechanic', 'hardware', 'paint', 'cement', 'sand', 'material'],
+    category: 'Repairs',
+  },
+  {
+    keywords: ['medical', 'doctor', 'medicine', 'medicines', 'dawai', 'pharmacy', 'hospital', 'clinic', 'health'],
+    category: 'Medical',
+  },
+  {
+    keywords: [
+      'shopping', 'clothes', 'kapde', 'shoes', 'haircut', 'salon', 'barber', 'gym', 'gift',
+      'amazon', 'flipkart', 'stationery', 'stationary', 'personal', 'home', 'ghar', 'family',
+      'subscription', 'movie', 'misc', 'other', 'fine', 'challan', 'tax', 'fee', 'fees',
+    ],
+    category: 'Personal',
+  },
+  {
+    keywords: ['salary', 'wages', 'commission', 'office', 'printing', 'xerox', 'staff', 'helper'],
+    category: 'Business',
+  },
 ];
+
+const FUZZY_STOPWORDS = new Set([
+  'paid', 'pay', 'cash', 'bank', 'axis', 'uco', 'with', 'from', 'into', 'gave', 'give', 'given',
+  'sent', 'send', 'back', 'date', 'note', 'help', 'this', 'that', 'have', 'were', 'what', 'when',
+  'here', 'done', 'mile', 'mila', 'diye', 'diya', 'bheja', 'bheje', 'mera', 'mere', 'aaj', 'kal',
+  'paisa', 'paise', 'rupee', 'rupees', 'kharcha', 'loan', 'lent', 'recv', 'received', 'receive',
+  'repaid', 'returned', 'borrowed', 'interest', 'int', 'bill', 'rent', 'food', 'fuel', 'auto',
+  'chai', 'lunch', 'dinner', 'milk', 'taxi', 'uber', 'bike', 'misc', 'other', 'shop', 'home',
+  'ghar', 'today', 'yesterday', 'tomorrow', 'transfer', 'transferred', 'deposit', 'deposited',
+  'withdraw', 'withdrew', 'moved', 'spent', 'spend', 'spending', 'expense', 'online', 'upi',
+  'gpay', 'phonepe', 'paytm', 'account', 'balance', 'total', 'pending', 'held', 'close',
+  'party', 'amount', 'through', 'via', 'for', 'and', 'the', 'you', 'your', 'him', 'her', 'them',
+]);
 
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
   if (month < 1 || month > 12 || day < 1 || day > 31) return false;
   const dt = new Date(Date.UTC(year, month - 1, day));
   return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+
+function shiftIsoDays(iso: string, deltaDays: number): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return iso;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + deltaDays));
+  return dt.toISOString().slice(0, 10);
 }
 
 function detectDate(text: string, fallback = OPENING_DATE): string {
@@ -58,7 +124,27 @@ function detectDate(text: string, fallback = OPENING_DATE): string {
       return `${yearStr}-${String(monthNum).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
     }
   }
+  if (/\bparso\b/i.test(text)) return shiftIsoDays(fallback, -2);
+  if (/\byesterday\b|\bbeete\s+kal\b|\bkal\b/i.test(text)) return shiftIsoDays(fallback, -1);
+  if (/\btoday\b|\baaj\b/i.test(text)) return fallback;
   return fallback;
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  const curr = new Array<number>(b.length + 1);
+  for (let i = 1; i <= a.length; i += 1) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j += 1) prev[j] = curr[j];
+  }
+  return prev[b.length];
 }
 
 function matchParties(text: string, parties: PartyRecord[]): PartyRecord[] {
@@ -77,11 +163,234 @@ function matchParties(text: string, parties: PartyRecord[]): PartyRecord[] {
     }
     if (best > 0) hits.push({ party: p, score: best });
   }
-  return hits.sort((a, b) => b.score - a.score).map((h) => h.party);
+  if (hits.length > 0) {
+    return hits.sort((a, b) => b.score - a.score).map((h) => h.party);
+  }
+
+  // Fallback 1: shared first-word match (e.g. "aman" -> Aman Uddin & Aman bhaiya)
+  const words = lower
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !/^\d/.test(w) && !FUZZY_STOPWORDS.has(w));
+  if (words.length === 0) return [];
+
+  const firstWordHits: PartyRecord[] = [];
+  for (const p of parties) {
+    const nameTokens = p.canonicalName.toLowerCase().split(/[\s/]+/).filter((t) => t.length >= 3);
+    if (words.some((w) => nameTokens[0] === w)) {
+      firstWordHits.push(p);
+    }
+  }
+  if (firstWordHits.length > 0) return firstWordHits;
+
+  // Fallback 2: gentle typo tolerance (edit distance 1 for len>=4, 2 for len>=6)
+  const fuzzyHits: Array<{ party: PartyRecord; dist: number }> = [];
+  for (const p of parties) {
+    const targets = Array.from(
+      new Set([
+        p.mnemonic.toLowerCase(),
+        p.canonicalName.toLowerCase().split(/[\s/]+/)[0],
+        ...p.aliases.map((a) => a.toLowerCase().split(/[\s/]+/)[0]),
+      ].filter((t) => t && t.length >= 4)),
+    );
+    let bestDist = Infinity;
+    for (const w of words) {
+      if (w.length < 3) continue;
+      for (const t of targets) {
+        if (Math.abs(w.length - t.length) > 2) continue;
+        const maxDist = Math.max(w.length, t.length) >= 6 ? 2 : 1;
+        const d = levenshtein(w, t);
+        if (d > 0 && d <= maxDist && d < bestDist) {
+          bestDist = d;
+        }
+      }
+    }
+    if (bestDist < Infinity) fuzzyHits.push({ party: p, dist: bestDist });
+  }
+  return fuzzyHits.sort((a, b) => a.dist - b.dist).slice(0, 3).map((h) => h.party);
 }
 
-function detectExpenseCategory(text: string): string {
+/**
+ * Ranks party suggestions for autocomplete chips when a prompt fails to match cleanly.
+ * Returns `matchedFromPrompt: true` when ranked against typed words, or `false` when falling back
+ * to active top parties so users always have one-tap options.
+ */
+export function suggestPartiesForPrompt(
+  rawInput: string,
+  parties: PartyRecord[],
+  limit = 6,
+): { parties: PartyRecord[]; matchedFromPrompt: boolean } {
+  const words = rawInput
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !/^\d/.test(w) && !FUZZY_STOPWORDS.has(w));
+
+  if (words.length > 0) {
+    const scored: Array<{ party: PartyRecord; score: number }> = [];
+    for (const p of parties) {
+      const tokens = Array.from(
+        new Set(
+          [
+            p.canonicalName.toLowerCase(),
+            p.mnemonic.toLowerCase(),
+            ...p.aliases.map((a) => a.toLowerCase()),
+            ...p.canonicalName.toLowerCase().split(/[\s/]+/),
+          ].filter((t) => t.length >= 2),
+        ),
+      );
+      let best = 0;
+      for (const w of words) {
+        for (const t of tokens) {
+          if (t === w) {
+            best = Math.max(best, 100);
+          } else if (t.startsWith(w) || w.startsWith(t)) {
+            best = Math.max(best, 75 + Math.min(w.length, t.length));
+          } else if (t.includes(w) && w.length >= 3) {
+            best = Math.max(best, 55 + w.length);
+          } else if (w.length >= 3 && t.length >= 3 && Math.abs(w.length - t.length) <= 2) {
+            const maxDist = Math.max(w.length, t.length) >= 6 ? 2 : 1;
+            const d = levenshtein(w, t);
+            if (d <= maxDist) {
+              best = Math.max(best, 40 - d * 8 + (t.startsWith(w[0]) ? 10 : 0));
+            }
+          }
+        }
+      }
+      if (best > 0) {
+        // Favor active parties slightly when scores tie
+        const activeBonus = p.status === 'Active' ? 2 : 0;
+        scored.push({ party: p, score: best + activeBonus });
+      }
+    }
+    if (scored.length > 0) {
+      return {
+        parties: scored
+          .sort((a, b) => b.score - a.score)
+          .slice(0, limit)
+          .map((s) => s.party),
+        matchedFromPrompt: true,
+      };
+    }
+  }
+
+  // Fallback: top active parties for quick one-tap insertion
+  const active = parties.filter((p) => p.status === 'Active');
+  return {
+    parties: (active.length > 0 ? active : parties).slice(0, limit),
+    matchedFromPrompt: false,
+  };
+}
+
+/**
+ * Inserts the chosen party into the prompt, replacing the closest unmatched word token when present
+ * (e.g. "Mohit gave me 5000 cash" + Rama bhaiya -> "Rama gave me 5000 cash").
+ */
+export function applyPartySuggestionToPrompt(rawInput: string, party: PartyRecord): string {
+  const trimmed = rawInput.trim();
+  const insertName = party.canonicalName.split(/[\s/]+/)[0] || party.mnemonic;
+  if (!trimmed) return `${insertName} `;
+
+  const tokens = trimmed.split(/\s+/);
+  let bestIdx = -1;
+  let bestScore = 0;
+
+  const partyTokens = Array.from(
+    new Set(
+      [
+        party.mnemonic.toLowerCase(),
+        party.canonicalName.toLowerCase().split(/[\s/]+/)[0],
+        ...party.aliases.map((a) => a.toLowerCase().split(/[\s/]+/)[0]),
+      ].filter((t) => t.length >= 2),
+    ),
+  );
+
+  // Pass 1: find the token closest to the selected party
+  tokens.forEach((tok, idx) => {
+    const clean = tok.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (clean.length < 2 || /^\d/.test(clean) || FUZZY_STOPWORDS.has(clean)) return;
+    for (const pt of partyTokens) {
+      if (pt === clean) {
+        bestScore = 100;
+        bestIdx = idx;
+      } else if (pt.startsWith(clean) || clean.startsWith(pt)) {
+        if (80 > bestScore) {
+          bestScore = 80;
+          bestIdx = idx;
+        }
+      } else if (clean.length >= 3 && pt.length >= 3 && Math.abs(clean.length - pt.length) <= 2) {
+        const d = levenshtein(clean, pt);
+        if (d <= 2 && 60 - d * 10 > bestScore) {
+          bestScore = 60 - d * 10;
+          bestIdx = idx;
+        }
+      }
+    }
+  });
+
+  // Pass 2: if no fuzzy match, replace the first non-stopword alpha token (likely an unknown name like "Mohit")
+  if (bestIdx === -1) {
+    bestIdx = tokens.findIndex((tok) => {
+      const clean = tok.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return clean.length >= 3 && /^[a-z]+$/.test(clean) && !FUZZY_STOPWORDS.has(clean);
+    });
+  }
+
+  if (bestIdx !== -1) {
+    const updated = [...tokens];
+    updated[bestIdx] = insertName;
+    return updated.join(' ');
+  }
+
+  return `${insertName} ${trimmed}`;
+}
+
+/**
+ * Extracts a likely new party name from an unmatched natural-language prompt
+ * (e.g. "Mohit gave me 5000 cash" -> "Mohit", "Paid Suresh Sharma 3k uco" -> "Suresh").
+ */
+export function extractUnknownPartyCandidate(rawInput: string): string | null {
+  const raw = rawInput.trim();
+  if (!raw) return null;
+  const words = raw
+    .replace(/[^a-zA-Z\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
+  const candidate = words.find((w) => !FUZZY_STOPWORDS.has(w.toLowerCase()));
+  if (!candidate) return null;
+  return candidate.charAt(0).toUpperCase() + candidate.slice(1).toLowerCase();
+}
+
+/**
+ * Splits a multi-line or semicolon-separated prompt into individual entry lines for batch review.
+ * Leaves single-line inputs and multi-line bank/UPI SMS messages untouched.
+ */
+export function splitBatchPromptLines(rawInput: string): string[] {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return [];
+  const lower = trimmed.toLowerCase();
+  // Don't split multi-line bank/UPI SMS messages
+  if (/(?:a\/c|acct|credited|debited|upi|neft|imps|avl\.?\s*bal|txn|ref\s*no)/i.test(lower)) {
+    return [trimmed];
+  }
+  const hasMultipleLines = trimmed.includes('\n');
+  const hasSemicolon = trimmed.includes(';');
+  if (!hasMultipleLines && !hasSemicolon) return [trimmed];
+
+  return trimmed
+    .split(/[\n;]+/)
+    .map((line) => line.replace(/^\s*(?:\d+[.)]\s*|[-•*]\s*)/, '').trim())
+    .filter((line) => line.length > 0);
+}
+
+function detectExpenseCategory(text: string, customCategories: string[] = []): string {
   const lower = text.toLowerCase();
+  for (const cat of customCategories) {
+    const trimmed = cat.trim();
+    if (!trimmed) continue;
+    const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${escaped}\\b`, 'i').test(lower)) return trimmed;
+  }
   for (const item of EXPENSE_CATEGORY_HINTS) {
     if (item.keywords.some((k) => new RegExp(`\\b${k}\\b`, 'i').test(lower))) return item.category;
   }
@@ -108,9 +417,27 @@ function extractNumbers(text: string): number[] {
     .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
     .replace(/\b[PI]\d+(?:\.\d+)?\b/gi, ' ')
     .replace(/\b[CAU]\d+(?:\.\d+)?\b/gi, ' ')
+    .replace(/₹/g, ' ')
+    .replace(/\brs\.?\s*/gi, ' ')
+    .replace(/\binr\s*/gi, ' ')
+    .replace(/\/-/g, ' ')
+    .replace(/(\d)(?:\s*)(?:rs\.?)\b/gi, '$1 ')
     .replace(/,/g, '');
-  const matches = cleaned.match(/-?\d+(?:\.\d{1,2})?/g) || [];
-  return matches.map((m) => Number(m)).filter((n) => Number.isFinite(n));
+
+  const results: number[] = [];
+  const re = /(-?\d+(?:\.\d{1,2})?)\s*(k|thousand|lakh|lakhs|lac|lacs|cr|crore|crores)?\b/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(cleaned)) !== null) {
+    const base = Number(m[1]);
+    if (!Number.isFinite(base)) continue;
+    const unit = (m[2] || '').toLowerCase();
+    let mult = 1;
+    if (unit === 'k' || unit === 'thousand') mult = 1000;
+    else if (unit === 'lakh' || unit === 'lakhs' || unit === 'lac' || unit === 'lacs') mult = 100000;
+    else if (unit === 'cr' || unit === 'crore' || unit === 'crores') mult = 10000000;
+    results.push(round2(base * mult));
+  }
+  return results;
 }
 
 function makeEmptyDraft(rawPrompt: string, date: string): VoucherDraft {
@@ -169,7 +496,7 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
   }
 
   // Guard: off-ledger memo protection (Bittu 2 credit card / ₹41,000 contingent note)
-  if (/\bbittu\s*2\b|\bcredit\s*card\b/i.test(raw) || (/\bbittu\b/i.test(raw) && /\b41,?000\b/.test(raw))) {
+  if (/\bbittu\s*2(?![\d.,kK])\b|\bcredit\s*card\b/i.test(raw) || (/\bbittu\b/i.test(raw) && /\b41,?000\b/.test(raw))) {
     return {
       status: 'invalid',
       draft: null,
@@ -303,8 +630,9 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     return { status: 'pending_transfer', draft, question: null, error: null, engine: 'shorthand' };
   }
 
-  // 3. Internal Transfer (T)
-  if (new RegExp(`^\\s*${datePrefix}T\\b|\\btransfer\\b`, 'i').test(raw)) {
+  // 3. Internal Transfer (T) — supports "T 1000 UCO to Cash", "Transferred 1000 from UCO to Cash", "Deposited 2000 cash into Axis", "Withdrew 1000 to cash from uco"
+  const looksLikeTransferVerb = /\b(transfer(?:red)?|moved?|deposit(?:ed)?|withdraw(?:n)?|withdrew|shifted?)\b/i.test(raw);
+  if (new RegExp(`^\\s*${datePrefix}T\\b`, 'i').test(raw) || (looksLikeTransferVerb && accounts.length >= 2) || /\btransfer(?:red)?\b/i.test(raw)) {
     const amount = nums[0];
     if (!amount || amount <= 0) {
       return {
@@ -324,19 +652,41 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
         engine: 'shorthand',
       };
     }
+    let sourceAcct = accounts[0];
+    let destAcct = accounts[1];
+    // Respect explicit "to X from Y" ordering when written reversed
+    const toFromMatch = raw.match(/\b(?:to|into|in)\s+(cash|axis|uco)\b.*\bfrom\s+(cash|axis|uco)\b/i);
+    if (toFromMatch) {
+      const destMapped = ACCOUNT_MAP[toFromMatch[1].toLowerCase()];
+      const srcMapped = ACCOUNT_MAP[toFromMatch[2].toLowerCase()];
+      if (destMapped && srcMapped && destMapped !== srcMapped) {
+        sourceAcct = srcMapped;
+        destAcct = destMapped;
+      }
+    }
     const draft = makeEmptyDraft(raw, date);
     draft.mode = 'T';
     draft.voucherModes = ['T'];
     draft.amount = round2(amount);
-    draft.source = accounts[0];
-    draft.destination = accounts[1];
+    draft.source = sourceAcct;
+    draft.destination = destAcct;
     draft.splits = [{ kind: 'TRANSFER', amount: round2(amount) }];
-    draft.remark = `Internal transfer ${formatINR(amount)} from ${accounts[0]} to ${accounts[1]}`;
+    draft.remark = `Internal transfer ${formatINR(amount)} from ${sourceAcct} to ${destAcct}`;
     return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
   }
 
-  // 4. Expense (E)
-  if (new RegExp(`^\\s*${datePrefix}E\\b|\\bexpense\\b`, 'i').test(raw)) {
+  // 4. Expense (E) — supports "E 650 diesel cash", "Spent 500 on fuel cash", "Fuel 500 cash", custom categories
+  const explicitExpense = new RegExp(`^\\s*${datePrefix}E\\b|\\b(expense|spent|spend|spending|kharcha)\\b`, 'i').test(raw);
+  const standaloneExpenseKeyword =
+    matchedParties.length === 0 &&
+    (EXPENSE_CATEGORY_HINTS.some((item) =>
+      item.keywords.some((k) => k !== 'bike' && new RegExp(`\\b${k}\\b`, 'i').test(raw)),
+    ) ||
+      state.categories.some((cat) => {
+        const escaped = cat.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return Boolean(escaped) && new RegExp(`\\b${escaped}\\b`, 'i').test(raw);
+      }));
+  if (explicitExpense || standaloneExpenseKeyword) {
     const amount = nums[0];
     if (!amount || amount <= 0) {
       return {
@@ -347,7 +697,7 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
         engine: 'shorthand',
       };
     }
-    const category = detectExpenseCategory(raw);
+    const category = detectExpenseCategory(raw, state.categories);
     const source = accounts[0] || null;
     const draft = makeEmptyDraft(raw, date);
     draft.mode = 'E';
@@ -681,8 +1031,9 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
   }
 
-  // 10. Clear single-party creditor payment ("Paid Papa 10000 by UCO")
-  if (matchedParties.length === 1 && /\bpaid\b|\bP\b/i.test(raw) && nums[0] > 0) {
+  // 10. Clear single-party creditor payment ("Paid Papa 10000 by UCO") — exclude "paid me / repaid / paid back"
+  const looksLikePaidToMe = /\b(paid\s+me|paid\s+us|paid\s+back|repaid|returned)\b/i.test(raw);
+  if (matchedParties.length === 1 && !looksLikePaidToMe && /\bpaid\b|\bP\b/i.test(raw) && nums[0] > 0) {
     const party = matchedParties[0];
     const amount = round2(nums[0]);
     const source = accounts[0] || null;
@@ -715,7 +1066,7 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
   }
 
-  // 11. Clear Received / Given single-party entries
+  // 11. Clear Received / Given single-party entries (asks 1-tap account question if missing instead of discarding intent)
   if (matchedParties.length === 1 && nums[0] > 0) {
     const party = matchedParties[0];
     const amount = round2(nums[0]);
@@ -723,11 +1074,17 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     const pBal = balances.partyBalances.find((p) => p.partyCode === party.partyCode);
     const pendingInt = pBal?.interestReceivable || 0;
 
-    const explicitR = new RegExp(`^\\s*${datePrefix}R\\b|\\b(ne diye|se mile|gave me|rec|received)\\b`, 'i').test(raw);
-    const explicitG = new RegExp(`^\\s*${datePrefix}G\\b|\\b(ko diye|diya|loaned|lent)\\b`, 'i').test(raw);
-    const explicitB = new RegExp(`^\\s*${datePrefix}B\\b|\\b(borrowed|borrowing)\\b`, 'i').test(raw);
+    const explicitR = new RegExp(
+      `^\\s*${datePrefix}R\\b|\\b(ne diye|se mile|gave me|paid me|paid us|paid back|sent me|rec|received|receive|repaid|returned|got back|got)\\b|\\bse\\b.*\\b(mile|aaye|aaya|mila|liya|liye)\\b|\\bne\\b.*\\b(diye|diya|bheje|bheja)\\b|\\bfrom\\s+`,
+      'i',
+    ).test(raw);
+    const explicitG = new RegExp(
+      `^\\s*${datePrefix}G\\b|\\b(ko diye|ko diya|diya|diye|gave|give|loaned|lent|sent|send)\\b|\\bko\\b.*\\b(diye|diya|bheje|bheja)\\b|\\bto\\s+`,
+      'i',
+    ).test(raw);
+    const explicitB = new RegExp(`^\\s*${datePrefix}B\\b|\\b(borrowed|borrowing|udhar liya|liya)\\b`, 'i').test(raw);
 
-    if (explicitR && source) {
+    if (explicitR && !/\bgave\s+(?!me\b)/i.test(raw)) {
       const draft = makeEmptyDraft(raw, date);
       draft.mode = 'R';
       draft.voucherModes = ['R'];
@@ -737,25 +1094,63 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
       draft.amount = amount;
       draft.source = source;
       draft.splits = [{ kind: 'PRINCIPAL', amount }];
-      draft.remark = `Received ${formatINR(amount)} principal from ${party.canonicalName} in ${source}`;
+      draft.remark = `Received ${formatINR(amount)} principal from ${party.canonicalName}${source ? ` in ${source}` : ''}`;
+      if (!source) {
+        draft.missingFields = ['source'];
+        return {
+          status: 'needs_clarification',
+          draft,
+          question: {
+            field: 'source',
+            text: `Which account received ${formatINR(amount)} from ${party.canonicalName}?`,
+            options: ['Cash (CASH)', 'Axis Bank (AXIS)', 'UCO Bank (UCO)', 'Cancel'],
+            recommended: 'Cash (CASH)',
+          },
+          error: null,
+          engine: 'shorthand',
+        };
+      }
       return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
     }
 
-    if (explicitG && source) {
+    if (explicitG && !/\b(ne diye|se mile|gave me|sent me|paid me)\b/i.test(raw) && !/\bne\b.*\b(diye|diya|bheje|bheja)\b/i.test(raw)) {
+      // Smart routing: giving money to a creditor with open payable reduces payable (mode P)
+      const isCreditorPayment =
+        (pBal && pBal.principalPayable > 0 && pBal.principalReceivable === 0) ||
+        (party.type === 'Creditor' && !(pBal && pBal.principalReceivable > 0));
+      const mode = isCreditorPayment ? 'P' : 'G';
       const draft = makeEmptyDraft(raw, date);
-      draft.mode = 'G';
-      draft.voucherModes = ['G'];
+      draft.mode = mode;
+      draft.voucherModes = [mode];
       draft.partyCode = party.partyCode;
       draft.partyName = party.canonicalName;
       draft.toPartyCode = party.partyCode;
       draft.amount = amount;
       draft.source = source;
       draft.splits = [{ kind: 'PRINCIPAL', amount }];
-      draft.remark = `Given/loaned ${formatINR(amount)} principal to ${party.canonicalName} from ${source}`;
+      draft.remark =
+        mode === 'P'
+          ? `Paid ${formatINR(amount)} principal to ${party.canonicalName}${source ? ` by ${source}` : ''}`
+          : `Given/loaned ${formatINR(amount)} principal to ${party.canonicalName}${source ? ` from ${source}` : ''}`;
+      if (!source) {
+        draft.missingFields = ['source'];
+        return {
+          status: 'needs_clarification',
+          draft,
+          question: {
+            field: 'source',
+            text: `Which account ${mode === 'P' ? 'paid' : 'sent'} ${formatINR(amount)} to ${party.canonicalName}?`,
+            options: ['Cash (CASH)', 'Axis Bank (AXIS)', 'UCO Bank (UCO)', 'Cancel'],
+            recommended: 'Cash (CASH)',
+          },
+          error: null,
+          engine: 'shorthand',
+        };
+      }
       return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
     }
 
-    if (explicitB && source) {
+    if (explicitB) {
       const draft = makeEmptyDraft(raw, date);
       draft.mode = 'B';
       draft.voucherModes = ['B'];
@@ -764,7 +1159,22 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
       draft.amount = amount;
       draft.source = source;
       draft.splits = [{ kind: 'PRINCIPAL', amount }];
-      draft.remark = `Borrowed ${formatINR(amount)} from ${party.canonicalName} into ${source}`;
+      draft.remark = `Borrowed ${formatINR(amount)} from ${party.canonicalName}${source ? ` into ${source}` : ''}`;
+      if (!source) {
+        draft.missingFields = ['source'];
+        return {
+          status: 'needs_clarification',
+          draft,
+          question: {
+            field: 'source',
+            text: `Which account received this ${formatINR(amount)} loan from ${party.canonicalName}?`,
+            options: ['Cash (CASH)', 'Axis Bank (AXIS)', 'UCO Bank (UCO)', 'Cancel'],
+            recommended: 'Cash (CASH)',
+          },
+          error: null,
+          engine: 'shorthand',
+        };
+      }
       return { status: 'complete', draft, question: null, error: null, engine: 'shorthand' };
     }
 
@@ -787,8 +1197,8 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     } else {
       options.push(`Received ${formatINR(amount)} as Principal repayment (R)`);
       options.push(`Given/loaned ${formatINR(amount)} to ${party.canonicalName} (G)`);
-      options.push(`Creditor paid ${formatINR(amount)} to ${party.canonicalName} (P)`);
-      options.push(`Borrowed ${formatINR(amount)} from ${party.canonicalName} (B)`);
+      options.push(`Paid ${formatINR(amount)} to creditor ${party.canonicalName} (P)`);
+      options.push(`Interest received from ${party.canonicalName} (I)`);
       options.push('Cancel');
     }
 
@@ -806,14 +1216,70 @@ export function parseShorthandPrompt(rawInput: string, state: LedgerState, today
     };
   }
 
+  // 12. Multiple fuzzy/first-name party matches (e.g. "Aman 5000 cash" -> Aman Uddin vs Aman bhaiya)
+  if (matchedParties.length >= 2 && nums[0] > 0) {
+    const amount = round2(nums[0]);
+    const source = accounts[0] || null;
+    const draft = makeEmptyDraft(raw, date);
+    draft.amount = amount;
+    draft.source = source;
+    draft.remark = raw;
+    draft.missingFields = ['party_choice'];
+    const options = [
+      ...matchedParties.slice(0, 4).map((p) => `${p.canonicalName} (${p.partyCode})`),
+      'Cancel',
+    ];
+    return {
+      status: 'needs_clarification',
+      draft,
+      question: {
+        field: 'party_choice',
+        text: `Which party did you mean for this ${formatINR(amount)} entry?`,
+        options,
+        recommended: options[0],
+      },
+      error: null,
+      engine: 'shorthand',
+    };
+  }
+
+  // 13. Valid amount found, but no known party or category matched — ask 1 simple question instead of error wall
+  if (nums[0] > 0) {
+    const amount = round2(nums[0]);
+    const source = accounts[0] || null;
+    const cleanedNote = raw.trim();
+    const draft = makeEmptyDraft(raw, date);
+    draft.amount = amount;
+    draft.source = source;
+    draft.remark = cleanedNote;
+    draft.missingFields = ['entry_type'];
+    return {
+      status: 'needs_clarification',
+      draft,
+      question: {
+        field: 'entry_type',
+        text: `I found ${formatINR(amount)}${source ? ` (${source})` : ''}, but couldn't match an existing party. What kind of entry is this?`,
+        options: [
+          `Expense (${detectExpenseCategory(raw, state.categories)})`,
+          'Received from a party (pick in form)',
+          'Given / loaned to a party (pick in form)',
+          'Paid a creditor (pick in form)',
+          'Cancel',
+        ],
+        recommended: `Expense (${detectExpenseCategory(raw, state.categories)})`,
+      },
+      error: null,
+      engine: 'shorthand',
+    };
+  }
+
   return {
     status: 'invalid',
     draft: null,
     question: null,
     error: {
       code: 'UNPARSEABLE_PROMPT',
-      message:
-        'Could not match a known party or valid amount. Try e.g. "31/12 R Amit 12000 C P10000 I2000", "5000 Billu C", "E 650 diesel cash", or use Parse with Gemini.',
+      message: 'Include an amount to preview an entry — e.g. "Rama gave me 5k cash", "Paid Papa 10k UCO", or "Chai 50 cash".',
     },
     engine: 'shorthand',
   };
@@ -835,6 +1301,66 @@ export function applyClarificationAnswer(
     missingFields: [...draft.missingFields],
   };
   const balances = computeBalances(state);
+
+  if (field === 'party_choice') {
+    const codeMatch = answer.match(/\((P\d+)\)/);
+    const chosen = codeMatch ? findPartyByCode(codeMatch[1], state) : undefined;
+    if (!chosen) {
+      return { status: 'invalid', draft: null, question: null, error: { code: 'UNPARSEABLE_PROMPT', message: 'Select a valid party.' } };
+    }
+    const basePrompt = next.rawPrompt || next.remark || '';
+    const rebuiltPrompt = basePrompt.replace(/\S+/g, (tok) =>
+      tok.toLowerCase().replace(/[^a-z0-9]/g, '') === chosen.canonicalName.toLowerCase().split(/[\s/]+/)[0]
+        ? chosen.mnemonic
+        : tok,
+    );
+    return parseShorthandPrompt(
+      rebuiltPrompt.includes(chosen.mnemonic) ? rebuiltPrompt : `${chosen.mnemonic} ${basePrompt}`,
+      state,
+      next.date,
+    );
+  }
+
+  if (field === 'entry_type') {
+    const amount = round2(Number(next.amount || 0));
+    const basePrompt = next.rawPrompt || next.remark || '';
+    if (/^Expense/i.test(answer)) {
+      const cat = detectExpenseCategory(basePrompt, state.categories);
+      next.mode = 'E';
+      next.voucherModes = ['E'];
+      next.splits = [{ kind: 'EXPENSE', amount, category: cat }];
+      next.remark = `${cat} expense ${formatINR(amount)}${next.source ? ` paid by ${next.source}` : ''} (${basePrompt})`;
+      next.netPositionWarning = `Net position decreases by ${formatINR(amount)} (expense: ${cat}).`;
+      if (!next.source) {
+        next.missingFields = ['source'];
+        return {
+          status: 'needs_clarification',
+          draft: next,
+          question: {
+            field: 'source',
+            text: `Which account paid this ${formatINR(amount)} ${cat} expense?`,
+            options: ['Cash (CASH)', 'Axis Bank (AXIS)', 'UCO Bank (UCO)', 'Cancel'],
+            recommended: 'Cash (CASH)',
+          },
+          error: null,
+          engine: 'shorthand',
+        };
+      }
+      next.missingFields = [];
+      return { status: 'complete', draft: next, question: null, error: null, engine: 'shorthand' };
+    }
+
+    if (/^Received/i.test(answer)) next.mode = 'R';
+    else if (/^Given/i.test(answer)) next.mode = 'G';
+    else if (/^Paid/i.test(answer)) next.mode = 'P';
+    if (next.mode) {
+      next.voucherModes = [next.mode];
+      next.splits = [{ kind: 'PRINCIPAL', amount }];
+      next.source = next.source || 'CASH';
+      next.missingFields = [];
+      return { status: 'complete', draft: next, question: null, error: null, engine: 'shorthand' };
+    }
+  }
 
   if (field === 'source') {
     if (answer.includes('CASH')) next.source = 'CASH';
@@ -898,6 +1424,12 @@ export function applyClarificationAnswer(
       next.voucherModes = ['P'];
       next.splits = [{ kind: 'PRINCIPAL', amount }];
       next.remark = `Paid ${formatINR(amount)} principal to ${next.partyName || ''}`;
+    } else if (/\(I\)/i.test(answer)) {
+      next.mode = 'I';
+      next.voucherModes = ['I'];
+      const treatment = pendingInt >= amount ? 'ACCRUED' : 'INCOME';
+      next.splits = [{ kind: 'INTEREST', amount, interestTreatment: treatment }];
+      next.remark = `Interest ${formatINR(amount)} received from ${next.partyName || ''} (${treatment === 'ACCRUED' ? 'clears accrued' : 'fresh income'})`;
     } else if (/\(B\)/i.test(answer)) {
       next.mode = 'B';
       next.voucherModes = ['B'];

@@ -11,6 +11,7 @@ import {
 } from '../ledger/engine';
 import { LedgerState, LiquidAccountCode } from '../ledger/types';
 import { Plus, SlidersHorizontal, X } from './Mark';
+import { OpenItemsPanel } from './OpenItemsPanel';
 
 interface OperationsViewProps {
   state: LedgerState;
@@ -159,7 +160,9 @@ export function OperationsView({
     closeAccount === 'CASH' ? b.cash : closeAccount === 'AXIS' ? b.axis : b.uco;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <div className="space-y-6">
+      <OpenItemsPanel state={state} onStateChange={onStateChange} />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       {/* Daily Close & Unreconciled */}
       <div className="space-y-5">
         <section className="bg-white border border-slate-200 rounded-xl p-5">
@@ -512,6 +515,7 @@ export function OperationsView({
           )}
         </div>
       </section>
+      </div>
     </div>
   );
 }

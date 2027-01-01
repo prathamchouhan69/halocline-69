@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { formatINR } from '../ledger/engine';
 import type { LedgerBalances } from '../ledger/types';
 import { Mark } from './Mark';
+import { AnimatedINR } from './ui';
 
 export function LedgerPond({ balances, onParties }: { balances: LedgerBalances; onParties: () => void }) {
   const id = useId();
@@ -42,7 +43,7 @@ export function LedgerPond({ balances, onParties }: { balances: LedgerBalances; 
         {accounts.map((account, index) => (
           <button type="button" key={account.label} aria-pressed={active === index} onClick={() => setActive(active === index ? null : index)} className="flex min-h-12 min-w-0 flex-wrap items-center justify-between gap-x-3 rounded-lg border border-signal-line px-2.5 py-2 text-left text-sm hover:bg-signal-raised aria-pressed:border-signal-accent aria-pressed:bg-signal-raised min-[500px]:block">
             <span className="block text-signal-muted">{account.label}</span>
-            <span className={`block break-words font-semibold tabular-nums ${account.amount < 0 ? 'text-signal-rose' : 'text-signal-ink'}`}>{formatINR(account.amount)}</span>
+            <span className={`block break-words font-semibold tabular-nums ${account.amount < 0 ? 'text-signal-rose' : 'text-signal-ink'}`}><AnimatedINR value={account.amount} /></span>
             {account.amount < 0 && <span className="block text-signal-rose">Negative balance</span>}
           </button>
         ))}
@@ -53,7 +54,7 @@ export function LedgerPond({ balances, onParties }: { balances: LedgerBalances; 
       <div className="mt-3 grid gap-1 border-t border-signal-line pt-2">
         {[{ label: 'Owed to you', value: balances.debtorsPrincipal, icon: 'incoming' as const, tone: 'text-signal-accent' }, { label: 'Owed by you', value: balances.creditorsPrincipal, icon: 'outgoing' as const, tone: 'text-signal-brass' }].map(flow => (
           <button key={flow.label} type="button" onClick={onParties} className="flex min-h-12 flex-wrap items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-signal-raised">
-            <Mark name={flow.icon} className={`size-4 shrink-0 ${flow.tone}`} /><span className="flex-1">{flow.label}</span><span className="font-semibold tabular-nums">{formatINR(flow.value)}</span><Mark name="chevron" className="size-4 shrink-0 text-signal-muted" />
+            <Mark name={flow.icon} className={`size-4 shrink-0 ${flow.tone}`} /><span className="flex-1">{flow.label}</span><span className="font-semibold tabular-nums"><AnimatedINR value={flow.value} /></span><Mark name="chevron" className="size-4 shrink-0 text-signal-muted" />
           </button>
         ))}
       </div>

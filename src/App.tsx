@@ -659,7 +659,7 @@ function WorkspaceShell() {
         </div>
       </header>
 
-      <main id="workspace-content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-[1510px] px-4 py-5 pb-[calc(5.8rem+env(safe-area-inset-bottom))] outline-none sm:px-6 md:py-6 md:pb-8 lg:px-8 print:p-0">
+      <main id="workspace-content" ref={main} tabIndex={-1} className={`mx-auto w-full max-w-[1510px] px-4 outline-none sm:px-6 lg:px-8 print:p-0 ${activeTab === 'entry' ? 'py-3 pb-[calc(4.9rem+env(safe-area-inset-bottom))] md:py-3.5 md:pb-4' : 'py-5 pb-[calc(5.8rem+env(safe-area-inset-bottom))] md:py-6 md:pb-8'}`}>
         <WorkspaceErrorBoundary onRecover={() => navigate('overview')}>
           <AnimatePresence mode="wait">
             <motion.div
@@ -693,13 +693,13 @@ function WorkspaceShell() {
               )}
               {activeTab !== 'overview' && (
                 <div className="ledger-skin min-w-0">
-                  <header className="mb-6 flex items-center gap-3 border-b border-signal-line pb-5">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-signal-line bg-signal-panel text-signal-accent">
+                  <header className={`flex items-center gap-3 border-b border-signal-line ${activeTab === 'entry' ? 'mb-3 pb-2.5' : 'mb-6 pb-5'}`}>
+                    <span className={`grid shrink-0 place-items-center border border-signal-line bg-signal-panel text-signal-accent ${activeTab === 'entry' ? 'size-9 rounded-xl' : 'size-11 rounded-2xl'}`}>
                       <Mark name={NAV_ITEMS.find(item => item.key === activeTab)?.icon ?? 'overview'} />
                     </span>
-                    <div>
-                      <p className="text-sm font-semibold text-signal-muted">{copy.brandName} · {copy.workspace}</p>
-                      <h1 className="mt-0.5 font-display text-[clamp(1.65rem,4vw,2.65rem)] leading-tight tracking-tight">{activeLabel}</h1>
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <p className={`font-semibold text-signal-muted ${activeTab === 'entry' ? 'text-xs' : 'text-sm'}`}>{copy.brandName} · {copy.workspace}</p>
+                      <h1 className={`font-display leading-tight tracking-tight ${activeTab === 'entry' ? 'text-xl sm:text-2xl' : 'mt-0.5 text-[clamp(1.65rem,4vw,2.65rem)]'}`}>{activeLabel}</h1>
                     </div>
                   </header>
                   <Suspense fallback={<ViewSkeleton label={`Loading ${activeLabel?.toLowerCase()}…`} />}>
@@ -709,6 +709,8 @@ function WorkspaceShell() {
                         onStateChange={setState}
                         onJumpToCorrection={handleJumpToCorrection}
                         geminiAvailable={geminiAvailable}
+                        aiSignedIn={Boolean(authUser)}
+                        onOpenAuth={openSheets}
                         preloadedDraft={preloadedDraft}
                         onConsumePreloadedDraft={() => setPreloadedDraft(null)}
                       />

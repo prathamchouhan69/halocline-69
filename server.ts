@@ -174,7 +174,7 @@ async function startServer() {
         question: null,
         error: {
           code: 'AUTH_REQUIRED',
-          message: 'Sign in with Google (Sync & AI button in the top bar) to use Gemini parsing, or use Parse Shorthand offline.',
+          message: 'Sign in with Google to use AI parsing. Offline parsing is still active automatically.',
         },
       });
       return;
@@ -189,7 +189,7 @@ async function startServer() {
         question: null,
         error: {
           code: 'RATE_LIMITED',
-          message: `Too many parse requests. Please wait ${limit.retryAfterSec}s or use Parse Shorthand offline.`,
+          message: `Too many parse requests. Please wait ${limit.retryAfterSec}s — offline parsing is still active.`,
         },
       });
       return;
@@ -215,7 +215,7 @@ async function startServer() {
           question: null,
           error: {
             code: 'GEMINI_ERROR',
-            message: 'Gemini API key is not configured in Settings > Secrets. Use Parse Shorthand for instant offline parsing.',
+            message: 'AI parser is not configured on the server. Offline parsing is active automatically.',
           },
         });
         return;
@@ -234,6 +234,11 @@ async function startServer() {
         parties: Array.isArray(req.body?.parties) ? req.body.parties.slice(0, 120) : [],
         categories: Array.isArray(req.body?.categories)
           ? req.body.categories.filter((c: unknown): c is string => typeof c === 'string').slice(0, 40)
+          : [],
+        recentHistory: Array.isArray(req.body?.recentHistory)
+          ? req.body.recentHistory
+              .filter((item: unknown): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+              .slice(0, 15)
           : [],
         qaHistory: Array.isArray(req.body?.qaHistory)
           ? req.body.qaHistory
@@ -283,7 +288,7 @@ async function startServer() {
           status: 'invalid',
           draft: null,
           question: null,
-          error: { code: 'GEMINI_ERROR', message: 'Gemini returned an empty response. Retry or use Parse Shorthand.' },
+          error: { code: 'GEMINI_ERROR', message: 'Empty AI response. Falling back to instant parser.' },
         });
         return;
       }
@@ -320,8 +325,8 @@ async function startServer() {
     } catch (err) {
       console.error('Gemini /api/parse error:', err);
       const clientMessage = isProduction
-        ? 'Gemini parsing is temporarily unavailable. Use Parse Shorthand or retry shortly.'
-        : `Gemini parse error: ${err instanceof Error ? err.message : 'Gemini request failed.'}`;
+        ? 'AI parsing is temporarily unavailable. Please try again shortly.'
+        : `AI parse error: ${err instanceof Error ? err.message : 'Request failed.'}`;
       res.status(502).json({
         status: 'invalid',
         draft: null,

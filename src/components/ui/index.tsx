@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { SPRINGS, triggerHaptic } from '../../lib/motion';
 import { Mark, type MarkName } from '../Mark';
+export { AnimatedINR, AnimatedCount } from './AnimatedNumber';
 
 /* ── Button ── */
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -294,7 +295,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
                 transition={reduced ? { duration: 0.14 } : SPRINGS.snappy}
-                className={`pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-2xl border bg-signal-panel/95 px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-md ${tone}`}
+                className={`pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-2xl border bg-signal-panel px-4 py-3 text-sm font-medium shadow-2xl ${tone}`}
               >
                 <Mark
                   name={item.kind === 'error' ? 'warning' : item.kind === 'success' ? 'check' : 'assist'}

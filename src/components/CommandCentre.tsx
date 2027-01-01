@@ -1,3 +1,5 @@
+import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { motion } from 'framer-motion';
 import { formatINR } from '../ledger/engine';
 import { getSyncFreshness } from '../ledger/extras';
 import { formatReminderTiming, type MonthlyReminderAlert } from '../ledger/reminders';
@@ -7,51 +9,19 @@ import { getCopy } from '../lib/i18n';
 import type { AppLang } from '../theme/ThemeProvider';
 import { Mark, type MarkName } from './Mark';
 import { LedgerPond } from './LedgerPond';
+import { OverviewCharts } from './OverviewCharts';
+import { AnimatedCount, AnimatedINR } from './ui';
+import { LogoParticleField, StatusDot, TiltCard } from './ui/MotionPrimitives';
 
 export const panel = 'rounded-2xl border border-signal-line bg-signal-panel';
-export const subtleButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-signal-line px-3.5 text-sm font-semibold whitespace-nowrap text-signal-ink hover:bg-signal-raised [&>svg]:shrink-0';
-export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-signal-accent px-4 text-sm font-bold whitespace-nowrap text-signal-action hover:bg-signal-accent-hover [&>svg]:shrink-0';
+export const subtleButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-signal-line px-3.5 text-sm font-semibold whitespace-nowrap text-signal-ink hover:bg-signal-raised transition-transform active:scale-[0.98] [&>svg]:shrink-0';
+export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-signal-accent px-4 text-sm font-bold whitespace-nowrap text-signal-action hover:bg-signal-accent-hover transition-transform active:scale-[0.98] [&>svg]:shrink-0';
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const showDate = (date: string) => {
   const parsed = new Date(date);
   return Number.isFinite(parsed.valueOf()) ? dateFormat.format(parsed) : date;
 };
-
-// Nested orbital paths use golden-angle spacing, like the seeds in a sunflower.
-const orbits = Array.from({ length: 29 }, (_, index) => {
-    const angle = index * Math.PI * (3 - Math.sqrt(5));
-    const points = Array.from({ length: 101 }, (_, step) => {
-      const t = (step / 100) * Math.PI * 2;
-      const x = 120 * Math.cos(t);
-      const y = 56 * Math.sin(t);
-      const tilt = angle / 7;
-      const wobble = 10 * Math.sin(t * 3 + index / 7);
-      return `${(218 + x * Math.cos(tilt) - (y + wobble) * Math.sin(tilt)).toFixed(1)},${(139 + x * Math.sin(tilt) + (y + wobble) * Math.cos(tilt)).toFixed(1)}`;
-    });
-    return points.join(' ');
-});
-
-function SignalField({ balanced }: { balanced: boolean }) {
-  return (
-    <svg viewBox="0 0 440 280" aria-hidden="true" className="pointer-events-none h-full w-full">
-      <defs>
-        <radialGradient id="orb-haze"><stop stopColor="#0b4f8c" stopOpacity=".42" /><stop offset="1" stopColor="#0b4f8c" stopOpacity="0" /></radialGradient>
-        <linearGradient id="orb-lines" x2="100%" y2="100%"><stop stopColor="#3b82f6" /><stop offset=".52" stopColor="var(--color-signal-accent)" /><stop offset="1" stopColor="var(--color-signal-blue)" /></linearGradient>
-        <pattern id="orb-grid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M23 0H0v23" fill="none" stroke="#8cb8ff" strokeOpacity=".12" /></pattern>
-        <radialGradient id="orb-fade"><stop offset=".26" stopColor="white" /><stop offset="1" stopColor="black" /></radialGradient>
-        <mask id="orb-grid-mask"><rect width="440" height="280" fill="url(#orb-fade)" /></mask>
-      </defs>
-      <rect width="440" height="280" fill="url(#orb-grid)" mask="url(#orb-grid-mask)" />
-      <circle cx="218" cy="139" r="138" fill="url(#orb-haze)" />
-      <circle cx="218" cy="139" r="129" fill="none" stroke="#5eb8ff" strokeOpacity=".26" strokeDasharray="1 5" />
-      <path d="M56 139h324M218 8v262" stroke="#5eb8ff" strokeOpacity=".18" strokeDasharray="3 6" />
-      {orbits.map((points, index) => <polyline key={index} points={points} fill="none" stroke="url(#orb-lines)" strokeWidth=".7" opacity={.26 + (index % 6) / 16} />)}
-      <circle cx="329" cy="91" r="2.4" fill="#d9ecff" /><circle cx={balanced ? 107 : 130} cy={balanced ? 187 : 202} r="2.4" fill={balanced ? 'var(--color-signal-accent)' : 'var(--color-signal-amber)'} />
-      <path d="M372 61h10m-5-5v10M62 209h10m-5-5v10" stroke="#8cb8ff" strokeOpacity=".6" />
-    </svg>
-  );
-}
 
 type Props = {
   state: LedgerState;
@@ -111,6 +81,16 @@ export function CommandCentre({
   ];
   const recent = state.vouchers.slice(-4).reverse();
   const openingOnly = state.vouchers.length > 0 && state.vouchers.every(v => v.mode === 'OPENING');
+  const [heroPointer, setHeroPointer] = useState({ x: 0, y: 0 });
+  const handleHeroPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    setHeroPointer({
+      x: ((e.clientX - rect.left) / rect.width - 0.5) * 2,
+      y: ((e.clientY - rect.top) / rect.height - 0.5) * 2,
+    });
+  };
+  const handleHeroPointerLeave = () => setHeroPointer({ x: 0, y: 0 });
 
   return (
     <div className="space-y-5 lg:space-y-6">
@@ -194,36 +174,64 @@ export function CommandCentre({
         </section>
       )}
 
-      <section aria-label="Key ledger figures" className={`${panel} overflow-hidden`}>
-        <div className="relative isolate flex min-h-[190px] flex-col justify-between gap-4 overflow-hidden bg-linear-to-br from-signal-hero via-signal-panel to-signal-raised px-5 py-5 sm:min-h-[205px] sm:px-7 sm:py-6 lg:flex-row lg:items-end">
-          <div className="absolute inset-y-0 -right-36 -z-10 w-[300px] opacity-25 sm:right-0 sm:w-[440px] sm:opacity-85 lg:right-[13%] lg:w-[53%]">
-            <SignalField balanced={b.isBalanced} />
+      <TiltCard as="section" immediate maxTilt={2.2} ariaLabel="Key ledger figures" className={`${panel} overflow-hidden`}>
+        <div
+          onPointerMove={handleHeroPointerMove}
+          onPointerLeave={handleHeroPointerLeave}
+          className="relative isolate flex min-h-[190px] flex-col justify-between gap-4 overflow-hidden bg-linear-to-br from-signal-hero via-signal-panel to-signal-raised px-5 py-5 sm:min-h-[205px] sm:px-7 sm:py-6 lg:flex-row lg:items-end"
+        >
+          <div className="absolute inset-y-0 -right-36 -z-10 w-[300px] opacity-30 sm:right-0 sm:w-[440px] sm:opacity-90 lg:right-[13%] lg:w-[53%]">
+            <LogoParticleField balanced={b.isBalanced} pointerOffset={heroPointer} />
           </div>
           <div className="relative min-w-0">
             <p className="flex items-center gap-2 text-sm font-semibold text-signal-accent"><Mark name="layers" className="size-4" /> {copy.overview.netPosition}</p>
-            <p className="mt-2 break-words font-mono tabular-nums text-[clamp(1.9rem,6vw,3.7rem)] font-medium leading-none tracking-[-.05em]">{formatINR(b.netInclConfirmedInterest)}</p>
+            <p className="mt-2 break-words font-mono tabular-nums text-[clamp(1.9rem,6vw,3.7rem)] font-medium leading-none tracking-[-.05em]"><AnimatedINR value={b.netInclConfirmedInterest} /></p>
             <p className="mt-3 text-sm text-signal-muted">{copy.overview.inclInterest}</p>
           </div>
-          <button type="button" onClick={openReports} aria-label={`${b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}: open reports`} className="relative inline-flex min-h-11 max-w-full items-center gap-2 self-start rounded-lg border border-signal-line bg-signal-base/95 px-3 text-left text-sm font-semibold whitespace-nowrap hover:bg-signal-raised lg:self-end">
-            <Mark name={b.isBalanced ? 'check' : 'warning'} className={`size-4 shrink-0 ${b.isBalanced ? 'text-signal-accent' : 'text-signal-amber'}`} />
-            {b.isBalanced ? copy.overview.balanced : copy.overview.outOfBalance} <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
+          <button type="button" onClick={openReports} aria-label={`${b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}: open reports`} className="relative inline-flex min-h-11 max-w-full items-center gap-2 self-start rounded-lg border border-signal-line bg-signal-base/95 px-3 text-left text-sm font-semibold whitespace-nowrap hover:bg-signal-raised transition-transform active:scale-[0.98] lg:self-end">
+            <StatusDot
+              tone={b.isBalanced ? 'balanced' : 'warning'}
+              label={b.isBalanced ? copy.overview.balanced : copy.overview.outOfBalance}
+              className="text-sm font-semibold text-signal-ink"
+            />
+            <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
           </button>
         </div>
         <div className="grid divide-y divide-signal-line border-t border-signal-line min-[550px]:grid-cols-3 min-[550px]:divide-x min-[550px]:divide-y-0">
           {metrics.map(metric => (
-            <button key={metric.label} type="button" onClick={metric.action} className="min-w-0 px-5 py-4 text-left hover:bg-signal-raised focus-visible:-outline-offset-3 sm:px-7">
+            <motion.button
+              key={metric.label}
+              type="button"
+              onClick={metric.action}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.99 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              className="min-w-0 px-5 py-4 text-left hover:bg-signal-raised focus-visible:-outline-offset-3 sm:px-7 cursor-pointer"
+            >
               <span className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-signal-muted"><Mark name={metric.icon} className={`size-[17px] shrink-0 ${metric.colour}`} />{metric.label}</span>
                 <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
               </span>
-              <span className="mt-2 block break-words font-mono tabular-nums text-[clamp(1.15rem,3vw,1.65rem)] font-medium leading-tight tracking-[-.04em]">{formatINR(metric.value)}</span>
+              <span className="mt-2 block break-words font-mono tabular-nums text-[clamp(1.15rem,3vw,1.65rem)] font-medium leading-tight tracking-[-.04em]"><AnimatedINR value={metric.value} /></span>
               <span className="mt-1 block text-sm leading-5 text-signal-muted">{metric.note}</span>
-            </button>
+            </motion.button>
           ))}
         </div>
-      </section>
+      </TiltCard>
 
-      <div className={`${panel} grid min-w-0 divide-y divide-signal-line lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0`}>
+      <OverviewCharts
+        state={state}
+        balances={b}
+        lang={lang}
+        openEntry={openEntry}
+        openParties={openParties}
+        openMemos={openMemos}
+        openReports={openReports}
+        openRules={openRules}
+        onOpenReminders={onOpenReminders}
+      />
+
+      <TiltCard delay={0.08} maxTilt={2} className={`${panel} grid min-w-0 divide-y divide-signal-line lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0`}>
         <section aria-labelledby="liquidity-title" className="min-w-0 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div><h2 id="liquidity-title" className="text-xl font-semibold text-signal-ink">{copy.overview.liquidityPond}</h2><p className="mt-1 text-sm text-signal-muted">{copy.overview.liquidityNote}</p></div>
@@ -236,17 +244,22 @@ export function CommandCentre({
           <div><h2 id="queue-title" className="text-xl font-semibold text-signal-ink">{copy.overview.needsAttention}</h2><p className="mt-1 text-sm text-signal-muted">{copy.overview.needsAttentionNote}</p></div>
           <div className="mt-4 divide-y divide-signal-line">
             {queue.map(item => (
-              <button key={item.label} type="button" onClick={item.action} className="flex min-h-[54px] w-full items-center gap-2.5 rounded-md py-2 text-left text-sm text-signal-ink hover:bg-signal-raised">
+              <button key={item.label} type="button" onClick={item.action} className="flex min-h-[54px] w-full items-center gap-2.5 rounded-md px-1 py-2 text-left text-sm text-signal-ink hover:bg-signal-raised cursor-pointer">
                 <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-signal-raised ${item.colour}`}><Mark name={item.icon} className="size-[17px]" /></span>
                 <span className="min-w-0 flex-1">{item.label}</span>
-                <span className="font-mono text-signal-muted">{item.count}</span><Mark name="chevron" className="size-4 shrink-0 text-signal-muted" />
+                <StatusDot
+                  tone={item.count > 0 ? (item.icon === 'transfer' || item.icon === 'note' ? 'active' : 'warning') : 'idle'}
+                  label={String(item.count)}
+                  showLabel={false}
+                />
+                <span className="font-mono text-signal-muted"><AnimatedCount value={item.count} /></span><Mark name="chevron" className="size-4 shrink-0 text-signal-muted" />
               </button>
             ))}
           </div>
         </section>
-      </div>
+      </TiltCard>
 
-      <section aria-labelledby="activity-title" className={`${panel} min-w-0 p-5`}>
+      <TiltCard as="section" delay={0.12} maxTilt={2} ariaLabelledBy="activity-title" className={`${panel} min-w-0 p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 id="activity-title" className="text-xl font-semibold text-signal-ink">{copy.overview.recentActivity}</h2>
@@ -274,7 +287,7 @@ export function CommandCentre({
             ))}
           </ul>
         ) : <p className="mt-4 text-sm text-signal-muted">{copy.overview.emptyVouchers}</p>}
-      </section>
+      </TiltCard>
     </div>
   );
 }

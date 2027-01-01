@@ -12,7 +12,11 @@ import {
   parseAndValidateBackup,
 } from './extras';
 import { postDraft, updateCategories, updateControls, updateParty } from './engine';
-import { parseShorthandPrompt } from './parser';
+import {
+  applyPartySuggestionToPrompt,
+  parseShorthandPrompt,
+  suggestPartiesForPrompt,
+} from './parser';
 
 test('account passbook tracks opening balance, inflows, outflows, and running balance across dates', () => {
   let state = createInitialLedgerState();
@@ -220,6 +224,143 @@ test('passbook and statement ignore non-POSTED lines and WhatsApp never masks ne
   const wa = formatPartyWhatsAppText(stmt);
   assert.equal(wa.includes('Settled at ₹0'), false);
   assert.equal(wa.includes('-₹1,000'), true);
+});
+
+test('Gemini-style natural English, Hinglish, expense, and transfer prompts parse cleanly', () => {
+  const state = createInitialLedgerState();
+
+  const r1 = parseShorthandPrompt('Rama gave me 5000 cash', state);
+  assert.equal(r1.status, 'complete');
+  assert.equal(r1.draft?.mode, 'R');
+  assert.equal(r1.draft?.amount, 5000);
+  assert.equal(r1.draft?.source, 'CASH');
+
+  const r2 = parseShorthandPrompt('Rama ne 5000 diye cash', state);
+  assert.equal(r2.status, 'complete');
+  assert.equal(r2.draft?.mode, 'R');
+  assert.equal(r2.draft?.amount, 5000);
+
+  const p1 = parseShorthandPrompt('Papa ko 10000 diye UCO se', state);
+  assert.equal(p1.status, 'complete');
+  assert.equal(p1.draft?.mode, 'P');
+  assert.equal(p1.draft?.source, 'UCO');
+  assert.equal(p1.draft?.amount, 10000);
+
+  const g1 = parseShorthandPrompt('Kittu ko 2000 diye cash', state);
+  assert.equal(g1.status, 'complete');
+  assert.equal(g1.draft?.mode, 'G');
+  assert.equal(g1.draft?.amount, 2000);
+
+  const e1 = parseShorthandPrompt('Fuel 500 cash', state);
+  assert.equal(e1.status, 'complete');
+  assert.equal(e1.draft?.mode, 'E');
+  assert.equal(e1.draft?.amount, 500);
+  assert.equal(e1.draft?.splits[0]?.category, 'Fuel');
+
+  const e2 = parseShorthandPrompt('Spent 500 on fuel cash', state);
+  assert.equal(e2.status, 'complete');
+  assert.equal(e2.draft?.mode, 'E');
+  assert.equal(e2.draft?.amount, 500);
+
+  const t1 = parseShorthandPrompt('Transferred 1000 to Cash from UCO', state);
+  assert.equal(t1.status, 'complete');
+  assert.equal(t1.draft?.mode, 'T');
+  assert.equal(t1.draft?.source, 'UCO');
+  assert.equal(t1.draft?.destination, 'CASH');
+
+  const t2 = parseShorthandPrompt('Deposited 2000 cash into axis', state);
+  assert.equal(t2.status, 'complete');
+  assert.equal(t2.draft?.mode, 'T');
+  assert.equal(t2.draft?.source, 'CASH');
+  assert.equal(t2.draft?.destination, 'AXIS');
+
+  // Rich amounts, paid-me direction, fuzzy names, and Bittu 2.7k / 2,700 guard fix
+  const paidMe = parseShorthandPrompt('Rama paid me 5k cash', state);
+  assert.equal(paidMe.status, 'complete');
+  assert.equal(paidMe.draft?.mode, 'R');
+  assert.equal(paidMe.draft?.amount, 5000);
+
+  const missingAcct = parseShorthandPrompt('Rama gave me 5k', state);
+  assert.equal(missingAcct.status, 'needs_clarification');
+  assert.equal(missingAcct.draft?.mode, 'R');
+  assert.equal(missingAcct.question?.field, 'source');
+
+  const lakh = parseShorthandPrompt('Rs. 1.5 lakh received from Billu uco', state);
+  assert.equal(lakh.status, 'complete');
+  assert.equal(lakh.draft?.mode, 'R');
+  assert.equal(lakh.draft?.amount, 150000);
+
+  const bittuDec = parseShorthandPrompt('bittu 2.7k interest cash', state);
+  assert.equal(bittuDec.status, 'complete');
+  assert.equal(bittuDec.draft?.mode, 'IP');
+  assert.equal(bittuDec.draft?.amount, 2700);
+
+  const bittuComma = parseShorthandPrompt('bittu 2,700 interest cash', state);
+  assert.equal(bittuComma.status, 'complete');
+  assert.equal(bittuComma.draft?.mode, 'IP');
+  assert.equal(bittuComma.draft?.amount, 2700);
+
+  const bittu2Blocked = parseShorthandPrompt('bittu 2 credit card 41000', state);
+  assert.equal(bittu2Blocked.status, 'invalid');
+  assert.equal(bittu2Blocked.error?.code, 'OFF_LEDGER_MEMO');
+
+  const typoRama = parseShorthandPrompt('Rma gave me 5k cash', state);
+  assert.equal(typoRama.status, 'complete');
+  assert.equal(typoRama.draft?.partyName, 'Rama bhaiya');
+
+  const amanAmbig = parseShorthandPrompt('Aman 5k cash', state);
+  assert.equal(amanAmbig.status, 'needs_clarification');
+  assert.equal(amanAmbig.question?.field, 'party_choice');
+
+  const unknownParty = parseShorthandPrompt('Mohit gave me 5000 cash', state);
+  assert.equal(unknownParty.status, 'needs_clarification');
+  assert.equal(unknownParty.question?.field, 'entry_type');
+  assert.equal(unknownParty.draft?.amount, 5000);
+
+  const chai = parseShorthandPrompt('Chai 50', state);
+  assert.equal(chai.status, 'needs_clarification');
+  assert.equal(chai.draft?.mode, 'E');
+  assert.equal(chai.question?.field, 'source');
+
+  const shopping = parseShorthandPrompt('Shopping 1500 cash', state);
+  assert.equal(shopping.status, 'complete');
+  assert.equal(shopping.draft?.mode, 'E');
+  assert.equal(shopping.draft?.amount, 1500);
+
+  const yday = parseShorthandPrompt('Paid Papa 10000 yesterday uco', state, '2027-01-01');
+  assert.equal(yday.status, 'complete');
+  assert.equal(yday.draft?.date, '2026-12-31');
+
+  const noAmt = parseShorthandPrompt('hello there', state);
+  assert.equal(noAmt.status, 'invalid');
+  assert.equal(noAmt.error?.message.includes('Parse with Gemini'), false);
+});
+
+test('suggestPartiesForPrompt ranks prefix/fuzzy matches and applyPartySuggestionToPrompt replaces cleanly', () => {
+  const state = createInitialLedgerState();
+
+  const prefix = suggestPartiesForPrompt('bil gave me cash', state.parties, 4);
+  assert.equal(prefix.matchedFromPrompt, true);
+  assert.equal(prefix.parties[0]?.canonicalName, 'Billu bhaiya');
+
+  const typo = suggestPartiesForPrompt('chitran', state.parties, 4);
+  assert.equal(typo.matchedFromPrompt, true);
+  assert.equal(typo.parties[0]?.canonicalName, 'Chitransh');
+
+  const fallback = suggestPartiesForPrompt('5000', state.parties, 4);
+  assert.equal(fallback.matchedFromPrompt, false);
+  assert.equal(fallback.parties.length, 4);
+
+  const rama = state.parties.find((p) => p.partyCode === 'P0002')!;
+  const replacedUnknown = applyPartySuggestionToPrompt('Mohit gave me 5000 cash', rama);
+  assert.equal(replacedUnknown, 'Rama gave me 5000 cash');
+
+  const billu = state.parties.find((p) => p.partyCode === 'P0007')!;
+  const replacedPrefix = applyPartySuggestionToPrompt('bil gave me 5k cash', billu);
+  assert.equal(replacedPrefix, 'Billu gave me 5k cash');
+
+  const inserted = applyPartySuggestionToPrompt('5000 cash', rama);
+  assert.equal(inserted, 'Rama 5000 cash');
 });
 
 

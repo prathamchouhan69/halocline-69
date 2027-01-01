@@ -20,7 +20,7 @@ import {
 } from '../ledger/upgrades';
 import { FutureMemoRecord, LedgerState, LiquidAccountCode, PartyRecord, VoucherDraft } from '../ledger/types';
 import { trackEvent } from '../lib/analytics';
-import { useToast } from './ui';
+import { AnimatedINR, useToast } from './ui';
 import { DateRangeFilter } from './DateRangeFilter';
 import { StatementModal } from './StatementModal';
 
@@ -432,15 +432,44 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                           <div className="font-medium text-slate-900">{p.canonicalName}</div>
                           <div className="text-xs font-mono text-slate-500">
                             {p.partyCode} · {p.mnemonic} · {p.type}
-                            {p.interestRateMonthly != null ? ` · ${p.interestRateMonthly}%/mo` : ''}
+                            {p.interestRateMonthly != null ? (
+                              <>
+                                {' · '}
+                                <span className="text-slate-700 font-semibold">
+                                  {p.interestRateMonthly}%/mo
+                                </span>
+                                {p.principalReceivable > 0 && (
+                                  <span className="text-slate-500">
+                                    {' '}
+                                    (~{formatINR(computePartyMonthlyInterest(p.principalReceivable, p.interestRateMonthly))}/mo)
+                                  </span>
+                                )}
+                              </>
+                            ) : (p.type === 'Debtor' || p.type === 'Both') && p.principalReceivable > 0 ? (
+                              <>
+                                {' · '}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedPartyCode(p.partyCode);
+                                    startEditParty(p);
+                                    window.setTimeout(() => document.getElementById('ep-rate')?.focus(), 50);
+                                  }}
+                                  className="text-signal-accent font-semibold underline decoration-dotted hover:opacity-85 whitespace-nowrap cursor-pointer"
+                                >
+                                  Set rate
+                                </button>
+                              </>
+                            ) : null}
                             {p.dueDay != null ? ` · Due ${p.dueDay}` : ''}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-900">
-                          {p.principalReceivable > 0 ? formatINR(p.principalReceivable) : '₹0'}
+                          <AnimatedINR value={p.principalReceivable > 0 ? p.principalReceivable : 0} />
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-red-700">
-                          {p.principalPayable > 0 ? formatINR(p.principalPayable) : '₹0'}
+                          <AnimatedINR value={p.principalPayable > 0 ? p.principalPayable : 0} />
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700">
                           {p.tbdInterest ? (
@@ -457,7 +486,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                               TBD (Resolve)
                             </button>
                           ) : (
-                            formatINR(p.interestReceivable)
+                            <AnimatedINR value={p.interestReceivable} />
                           )}
                         </td>
                         <td className="py-2.5 px-4 text-xs">
@@ -566,9 +595,32 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                   </form>
                 ) : (
                   <div className="mt-3 space-y-2">
-                    <div className="flex flex-wrap gap-2 text-xs font-mono text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500">
                       <span>Phone: {selectedParty.phone || '—'}</span>
-                      <span>· Rate: {selectedParty.interestRateMonthly != null ? `${selectedParty.interestRateMonthly}%/mo` : '—'}</span>
+                      <span>
+                        · Rate:{' '}
+                        {selectedParty.interestRateMonthly != null ? (
+                          <span className="font-semibold text-slate-800">
+                            {selectedParty.interestRateMonthly}%/mo
+                            {selectedParty.principalReceivable > 0
+                              ? ` (${formatINR(computePartyMonthlyInterest(selectedParty.principalReceivable, selectedParty.interestRateMonthly))}/mo)`
+                              : ''}
+                          </span>
+                        ) : (selectedParty.type === 'Debtor' || selectedParty.type === 'Both') && selectedParty.principalReceivable > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              startEditParty(selectedParty);
+                              window.setTimeout(() => document.getElementById('ep-rate')?.focus(), 50);
+                            }}
+                            className="text-signal-accent font-semibold underline decoration-dotted hover:opacity-85 whitespace-nowrap cursor-pointer"
+                          >
+                            Set rate
+                          </button>
+                        ) : (
+                          '—'
+                        )}
+                      </span>
                       <span>· Due: {selectedParty.dueDay != null ? `Day ${selectedParty.dueDay}` : '—'}</span>
                     </div>
                     {selectedParty.aliases.length > 0 && (
@@ -782,7 +834,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                 >
                   <div className="text-xs font-medium text-slate-500">{acct.label}</div>
                   <div className={`text-lg font-mono font-semibold tabular-nums mt-1 ${acct.bal < 0 ? 'text-red-700' : 'text-slate-900'}`}>
-                    {formatINR(acct.bal)}
+                    <AnimatedINR value={acct.bal} />
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5">Limit {formatINR(acct.limit)}</div>
                 </button>
@@ -798,10 +850,10 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
               idPrefix="passbook"
             />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-600">
-              <span>Open <strong className="text-slate-900">{formatINR(passbook.openingBalance)}</strong></span>
-              <span>In <strong className="text-emerald-700">{formatINR(passbook.totalIn)}</strong></span>
-              <span>Out <strong className="text-red-700">{formatINR(passbook.totalOut)}</strong></span>
-              <span>Close <strong className="text-slate-900">{formatINR(passbook.closingBalance)}</strong></span>
+              <span>Open <strong className="text-slate-900"><AnimatedINR value={passbook.openingBalance} /></strong></span>
+              <span>In <strong className="text-emerald-700"><AnimatedINR value={passbook.totalIn} /></strong></span>
+              <span>Out <strong className="text-red-700"><AnimatedINR value={passbook.totalOut} /></strong></span>
+              <span>Close <strong className="text-slate-900"><AnimatedINR value={passbook.closingBalance} /></strong></span>
             </div>
           </div>
 
