@@ -53,13 +53,22 @@ Controlled via `<KarmIcon name="..." state="..." />` (`Mark` alias):
 - `default`, `hover` (`scale 1.06`), `active` / `selected` (accent tint), `pressed` (`scale 0.92`), `disabled` (`opacity 0.4`), `loading` (calm GPU spin), `error` (`signal-rose` + octagon glyph), `warning` (`signal-amber` + triangle glyph), `success` (`signal-accent` + shield-check glyph), `flux-thinking` (transient rotation/scale while querying), `flux-responding` (calm breathing pulse).
 - All animations honour `@media (prefers-reduced-motion: reduce)` and remain completely still when idle.
 
-## 3. Themes, Green Rule & Accent Presets
+## 3. Themes, Multi-Colour Semantic Palette, Green Rule & Accent Presets
 
-Managed by `ThemeProvider` (`src/theme/ThemeProvider.tsx`) and `src/theme/tokens.css`:
+Managed by `ThemeProvider` (`src/theme/ThemeProvider.tsx`), `src/index.css`, and `src/theme/tokens.css`:
 
-- **Modes**: `Night` (default dark `#060b14`), `Day` (crisp slate paper `#f3f6fa`), `Classic` (antique parchment `#f4efe4` with deep iron-indigo ink `#1e1a15` and muted brass `#734c0c`), and `System`.
-- **Accents**: `Indigo Sky` (default `#5eb8ff` / `#0b4f8c`), `Cobalt`, `Iris`, `Brass`, `Vermilion`.
-- **Green Rule**: Strictly **< 1–2%** green (`0%` across Night, Day, and Classic UI palettes, charts, navigation, buttons, and success states). Positive/verified states pair non-green accent/azure colour + proprietary icon + explicit text label (`Balanced`, `Resolved`, `Confirmed`, `Yes`).
+- **Modes**: `Night` (default dark `#060b14`), `Day` (crisp slate paper `#f3f6fa`), `Classic` (antique parchment `#f4efe4` with deep iron-indigo ink `#1e1a15` and muted brass `#6b4f08`), and `System`.
+- **Multi-Colour Semantic Spectrum (0% Green across all modes)**:
+  - **Sapphire (`signal-accent`)**: Primary CTA, Net Position, Balanced/Verified (`#5eb8ff` Night / `#0b4f8c` Day / `#1f3d6b` Classic).
+  - **Glacial Cerulean (`signal-cyan`)**: Cash & Liquid Inflow (`#5fd0f5` / `#075c82` / `#1b4d70`).
+  - **Royal Cobalt (`signal-blue`)**: Receivables, UCO Bank, Incoming (`#7d9cff` / `#2845a8` / `#2c4485`).
+  - **Soft Amethyst (`signal-violet`)**: Flux guidance, Interest Income, Net P&L (`#b89aff` / `#5b37a8` / `#53357a`).
+  - **Marigold Amber (`signal-amber`)**: Payables, Axis Bank, Operating Expenses, Upcoming Due (`#f4b457` / `#8a4a00` / `#824906`).
+  - **Terracotta Copper (`signal-copper`)**: Off-ledger / TBD, Unreconciled Items, Outflow, Interest Paid (`#ef8f64` / `#9c3c13` / `#883816`).
+  - **Coral Crimson (`signal-rose`)**: Overdue, Negative Balance, Errors (`#ff7f96` / `#a81d37` / `#8f2035`).
+  - **Burnished Brass (`signal-brass`)**: Historical Archive, Recent Activity, Projected Interest (`#e3c572` / `#705305` / `#6b4f08`).
+- **Accent Presets**: `Indigo Sky` (default), `Cobalt`, `Iris`, `Brass`, `Vermilion`.
+- **Green Rule**: Strictly **< 1–2%** green (`0%` across Night, Day, Classic, and Print UI palettes, charts, navigation, buttons, and success states). Positive/verified states pair non-green accent/azure colour + proprietary icon + explicit text label (`Balanced`, `Resolved`, `Confirmed`, `Yes`).
 
 ## 4. Motion & Dashboard Interactivity
 

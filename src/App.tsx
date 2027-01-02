@@ -42,12 +42,13 @@ import { getCopy } from './lib/i18n';
 import { PAGE_TRANSITION, SPRINGS, triggerHaptic } from './lib/motion';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
 
-type TabKey = 'overview' | 'entry' | 'dashboard' | 'parties' | 'operations' | 'vault';
+type TabKey = 'overview' | 'entry' | 'dashboard' | 'parties' | 'operations' | 'lab3d' | 'vault';
 
 const EntryView = lazy(() => import('./components/EntryView').then(m => ({ default: m.EntryView })));
 const DashboardView = lazy(() => import('./components/DashboardView').then(m => ({ default: m.DashboardView })));
 const PartiesView = lazy(() => import('./components/PartiesView').then(m => ({ default: m.PartiesView })));
 const OperationsView = lazy(() => import('./components/OperationsView').then(m => ({ default: m.OperationsView })));
+const MotionLabView = lazy(() => import('./components/MotionLabView').then(m => ({ default: m.MotionLabView })));
 const ScriptVaultView = lazy(() => import('./components/ScriptVaultView').then(m => ({ default: m.ScriptVaultView })));
 const SheetsSyncModal = lazy(() => import('./components/SheetsSyncModal').then(m => ({ default: m.SheetsSyncModal })));
 
@@ -168,6 +169,7 @@ const NAV_ITEMS: { key: TabKey; label: string; icon: MarkName; group: 'Workspace
   { key: 'parties', label: 'Parties & ledger', icon: 'parties', group: 'Workspace' },
   { key: 'operations', label: 'Close & rules', icon: 'rules', group: 'Workspace' },
   { key: 'dashboard', label: 'Reports', icon: 'reports', group: 'Workspace' },
+  { key: 'lab3d', label: '3D Lab', icon: 'cube3d', group: 'Workspace' },
   { key: 'vault', label: 'Apps Script', icon: 'script', group: 'Tools' },
 ];
 
@@ -625,7 +627,7 @@ function WorkspaceShell() {
             {reminderSummary.active.length > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-signal-amber px-1 font-mono text-[11px] font-bold leading-5 text-signal-base ring-2 ring-signal-base"
+                className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-signal-amber px-1 font-mono text-xs font-bold leading-5 text-signal-base ring-2 ring-signal-base"
               >
                 {reminderSummary.active.length}
               </span>
@@ -637,7 +639,7 @@ function WorkspaceShell() {
             aria-label="Open Flux assistant"
             className={`${subtleButton} min-w-11 max-sm:px-2.5`}
           >
-            <Mark name="flux" className="size-[17px] text-signal-accent" />
+            <Mark name="flux" className="size-[17px] text-signal-violet" />
             <span className="hidden sm:inline">{copy.header.flux}</span>
           </button>
           <button
@@ -704,6 +706,7 @@ function WorkspaceShell() {
                   onShare={() => setShareOpen(true)}
                   onOpenTour={() => setOnboardingOpen(true)}
                   onOpenFlux={() => setFluxOpen(true)}
+                  onOpen3dLab={() => navigate('lab3d')}
                   activeReminders={reminderSummary.active}
                   onOpenReminders={() => setRemindersOpen(true)}
                   onReviewReminder={handleReviewReminder}
@@ -758,6 +761,12 @@ function WorkspaceShell() {
                         onStateChange={setState}
                         preselectVoucherId={preselectVoucherId}
                         onClearPreselect={() => setPreselectVoucherId(null)}
+                      />
+                    )}
+                    {activeTab === 'lab3d' && (
+                      <MotionLabView
+                        balances={balances}
+                        onOpenOverview={() => navigate('overview')}
                       />
                     )}
                     {activeTab === 'vault' && <ScriptVaultView />}

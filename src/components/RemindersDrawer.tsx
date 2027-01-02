@@ -175,6 +175,32 @@ export function RemindersDrawer({
     }
   };
 
+  const handleCopyWhatsApp = async (alert: MonthlyReminderAlert) => {
+    const dueLabel = showDate(alert.dueDate);
+    const amountLabel = formatINR(alert.amount);
+    const message = isHi
+      ? alert.role === 'Payable'
+        ? `नमस्ते ${alert.partyName}, ${amountLabel} का ब्याज भुगतान ${dueLabel} को देय है। कृपया विवरण की पुष्टि करें। — ṚTA by KARM`
+        : `नमस्ते ${alert.partyName}, ${amountLabel} की ब्याज राशि ${dueLabel} को देय है। कृपया सुविधा अनुसार भुगतान करें। — ṚTA by KARM`
+      : alert.role === 'Payable'
+        ? `Hello ${alert.partyName}, reminder regarding interest payment of ${amountLabel} due on ${dueLabel}. Please confirm receipt details. — ṚTA by KARM`
+        : `Hello ${alert.partyName}, gentle reminder that interest of ${amountLabel} is due on ${dueLabel}. Please share confirmation once paid. — ṚTA by KARM`;
+    try {
+      await navigator.clipboard.writeText(message);
+      toast(
+        isHi
+          ? `${alert.partyName} के लिए WhatsApp संदेश कॉपी हुआ`
+          : `Copied WhatsApp reminder draft for ${alert.partyName}`,
+        'success',
+      );
+    } catch {
+      toast(
+        isHi ? 'क्लिपबोर्ड पर कॉपी नहीं हो सका' : 'Could not copy to clipboard',
+        'error',
+      );
+    }
+  };
+
   const renderCard = (alert: MonthlyReminderAlert, isUrgent: boolean) => {
     const isOffLedger = alert.kind === 'OFF_LEDGER_DUE';
     const timing = formatReminderTiming(alert.daysUntilDue, isHi);
@@ -292,6 +318,10 @@ export function RemindersDrawer({
               </Button>
             </>
           )}
+          <Button type="button" size="sm" variant="ghost" onClick={() => void handleCopyWhatsApp(alert)}>
+            <Mark name="copy" className="size-3.5" />
+            <span>{isHi ? 'WhatsApp कॉपी' : 'WhatsApp'}</span>
+          </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => handleSnooze(alert)}>
             {copy.reminders.snooze1d}
           </Button>

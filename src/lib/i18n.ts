@@ -11,6 +11,7 @@ export interface CopySet {
     parties: string;
     operations: string;
     dashboard: string;
+    lab3d: string;
     vault: string;
     mobileHome: string;
     mobileParties: string;
@@ -140,6 +141,7 @@ const EN: CopySet = {
     parties: 'Parties & ledger',
     operations: 'Close & rules',
     dashboard: 'Reports',
+    lab3d: '3D Lab',
     vault: 'Apps Script',
     mobileHome: 'Home',
     mobileParties: 'Parties',
@@ -269,6 +271,7 @@ const HI: CopySet = {
     parties: 'पार्टियाँ और खाता',
     operations: 'क्लोज़ और नियम',
     dashboard: 'रिपोर्ट्स',
+    lab3d: '3D लैब',
     vault: 'ऐप्स स्क्रिप्ट',
     mobileHome: 'होम',
     mobileParties: 'पार्टियाँ',

@@ -13,13 +13,27 @@ import {
   useSpring,
 } from 'framer-motion';
 
-export type StatusTone = 'active' | 'balanced' | 'pending' | 'warning' | 'error' | 'idle';
+export type StatusTone =
+  | 'active'
+  | 'balanced'
+  | 'liquid'
+  | 'receivable'
+  | 'interest'
+  | 'pending'
+  | 'warning'
+  | 'copper'
+  | 'error'
+  | 'idle';
 
 const STATUS_DOT_COLOR: Record<StatusTone, string> = {
   active: 'bg-signal-accent',
   balanced: 'bg-signal-accent',
-  pending: 'bg-signal-amber',
+  liquid: 'bg-signal-cyan',
+  receivable: 'bg-signal-blue',
+  interest: 'bg-signal-violet',
+  pending: 'bg-signal-brass',
   warning: 'bg-signal-amber',
+  copper: 'bg-signal-copper',
   error: 'bg-signal-rose',
   idle: 'bg-signal-muted',
 };
@@ -52,6 +66,67 @@ export function StatusDot({
 }
 
 /**
+ * Shared GPU-only 3D hover tilt + subtle dual-tone cursor sheen hook.
+ * Automatically disables tilt on touch pointers and when prefers-reduced-motion is enabled.
+ */
+export function useTiltMotion<T extends HTMLElement = HTMLElement>(
+  maxTilt = 4,
+  enabled = true,
+) {
+  const reduced = useReducedMotion();
+  const ref = useRef<T | null>(null);
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const glowX = useMotionValue(50);
+  const glowY = useMotionValue(50);
+  const glowOpacity = useMotionValue(0);
+
+  const rotateX = useSpring(rawY, { stiffness: 300, damping: 24, mass: 0.65 });
+  const rotateY = useSpring(rawX, { stiffness: 300, damping: 24, mass: 0.65 });
+  const smoothGlowOpacity = useSpring(glowOpacity, { stiffness: 260, damping: 26 });
+  const sheen = useMotionTemplate`radial-gradient(380px circle at ${glowX}% ${glowY}%, color-mix(in srgb, var(--color-signal-accent) 12%, transparent), color-mix(in srgb, var(--color-signal-violet) 5%, transparent) 38%, transparent 66%)`;
+
+  const canTilt = enabled && !reduced;
+
+  const handlePointerMove = (e: ReactPointerEvent<T>) => {
+    if (!canTilt || e.pointerType === 'touch' || !ref.current) return;
+    const rect = ref.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    rawX.set((px - 0.5) * 2 * maxTilt);
+    rawY.set(-(py - 0.5) * 2 * maxTilt);
+    glowX.set(px * 100);
+    glowY.set(py * 100);
+    glowOpacity.set(1);
+  };
+
+  const handlePointerLeave = () => {
+    rawX.set(0);
+    rawY.set(0);
+    glowOpacity.set(0);
+  };
+
+  return {
+    ref,
+    reduced,
+    canTilt,
+    sheen,
+    smoothGlowOpacity,
+    tiltStyle: canTilt
+      ? {
+          rotateX,
+          rotateY,
+          transformPerspective: 1100,
+          transformStyle: 'preserve-3d' as const,
+        }
+      : undefined,
+    handlePointerMove,
+    handlePointerLeave,
+  };
+}
+
+/**
  * Reusable Framer Motion entrance + 3D hover tilt card with subtle cursor sheen.
  * Respects prefers-reduced-motion and renders valid markup cleanly during SSR.
  */
@@ -76,39 +151,16 @@ export function TiltCard({
   ariaLabel?: string;
   ariaLabelledBy?: string;
 }) {
-  const reduced = useReducedMotion();
-  const ref = useRef<HTMLDivElement | null>(null);
-  const rawX = useMotionValue(0);
-  const rawY = useMotionValue(0);
-  const glowX = useMotionValue(50);
-  const glowY = useMotionValue(50);
-  const glowOpacity = useMotionValue(0);
-
-  const rotateX = useSpring(rawY, { stiffness: 300, damping: 24, mass: 0.65 });
-  const rotateY = useSpring(rawX, { stiffness: 300, damping: 24, mass: 0.65 });
-  const smoothGlowOpacity = useSpring(glowOpacity, { stiffness: 260, damping: 26 });
-  const sheen = useMotionTemplate`radial-gradient(380px circle at ${glowX}% ${glowY}%, color-mix(in srgb, var(--color-signal-accent) 11%, transparent), transparent 62%)`;
-
-  const canTilt = interactive && !reduced;
-
-  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!canTilt || e.pointerType === 'touch' || !ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const px = (e.clientX - rect.left) / rect.width;
-    const py = (e.clientY - rect.top) / rect.height;
-    rawX.set((px - 0.5) * 2 * maxTilt);
-    rawY.set(-(py - 0.5) * 2 * maxTilt);
-    glowX.set(px * 100);
-    glowY.set(py * 100);
-    glowOpacity.set(1);
-  };
-
-  const handlePointerLeave = () => {
-    rawX.set(0);
-    rawY.set(0);
-    glowOpacity.set(0);
-  };
+  const {
+    ref,
+    reduced,
+    canTilt,
+    sheen,
+    smoothGlowOpacity,
+    tiltStyle,
+    handlePointerMove,
+    handlePointerLeave,
+  } = useTiltMotion<HTMLDivElement>(maxTilt, interactive);
 
   const MotionTag = as === 'article' ? motion.article : as === 'section' ? motion.section : motion.div;
 
@@ -134,16 +186,7 @@ export function TiltCard({
       aria-labelledby={ariaLabelledBy}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      style={
-        canTilt
-          ? {
-              rotateX,
-              rotateY,
-              transformPerspective: 1100,
-              transformStyle: 'preserve-3d',
-            }
-          : undefined
-      }
+      style={tiltStyle}
       {...motionProps}
       className={`relative will-change-transform ${className}`}
     >
@@ -156,6 +199,65 @@ export function TiltCard({
         />
       )}
     </MotionTag>
+  );
+}
+
+/**
+ * Accessible native button variant of TiltCard for interactive financial metric tiles.
+ */
+export function TiltButton({
+  children,
+  onClick,
+  className = '',
+  delay = 0,
+  maxTilt = 4.2,
+  ariaLabel,
+  ariaPressed,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  className?: string;
+  delay?: number;
+  maxTilt?: number;
+  ariaLabel?: string;
+  ariaPressed?: boolean;
+}) {
+  const {
+    ref,
+    reduced,
+    canTilt,
+    sheen,
+    smoothGlowOpacity,
+    tiltStyle,
+    handlePointerMove,
+    handlePointerLeave,
+  } = useTiltMotion<HTMLButtonElement>(maxTilt, true);
+
+  return (
+    <motion.button
+      ref={ref}
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      aria-pressed={ariaPressed}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      style={tiltStyle}
+      initial={reduced ? false : { opacity: 0.92, y: 10, scale: 0.99 }}
+      animate={reduced ? undefined : { opacity: 1, y: 0, scale: 1 }}
+      whileTap={reduced ? undefined : { scale: 0.99 }}
+      transition={{ duration: 0.32, delay, ease: [0.16, 1, 0.3, 1] }}
+      className={`relative overflow-hidden will-change-transform ${className}`}
+    >
+      {children}
+      {canTilt && (
+        <motion.span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit]"
+          style={{ background: sheen, opacity: smoothGlowOpacity }}
+        />
+      )}
+    </motion.button>
   );
 }
 
@@ -242,20 +344,25 @@ export function LogoParticleField({
       {PARTICLE_POINTS.map((pt) => {
         const tx = (dx * pt.factor).toFixed(2);
         const ty = (dy * pt.factor).toFixed(2);
+        const fill = !balanced && pt.accent
+          ? 'var(--color-signal-amber)'
+          : pt.id % 11 === 0
+            ? 'var(--color-signal-brass)'
+            : pt.id % 7 === 0
+              ? 'var(--color-signal-violet)'
+              : pt.accent
+                ? 'var(--color-signal-accent)'
+                : pt.id % 3 === 0
+                  ? 'var(--color-signal-cyan)'
+                  : 'var(--color-signal-blue)';
         return (
           <circle
             key={pt.id}
             cx={pt.cx}
             cy={pt.cy}
             r={pt.r}
-            fill={
-              !balanced && pt.accent
-                ? 'var(--color-signal-amber)'
-                : pt.accent
-                  ? 'var(--color-signal-accent)'
-                  : 'var(--color-signal-blue)'
-            }
-            fillOpacity={pt.accent ? 0.85 : 0.42}
+            fill={fill}
+            fillOpacity={pt.accent || pt.id % 7 === 0 ? 0.85 : 0.44}
             style={{
               transform: `translate(${tx}px, ${ty}px)`,
               transition: 'transform 320ms cubic-bezier(0.16, 1, 0.3, 1)',

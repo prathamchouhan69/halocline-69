@@ -23,11 +23,13 @@
   --color-signal-accent: #5eb8ff;
   --color-signal-accent-hover: #9cd4ff;
   --color-signal-action: #041322;
-  --color-signal-cyan: #9dc2ff;
-  --color-signal-blue: #8cb8ff;
+  --color-signal-cyan: #5fd0f5;
+  --color-signal-blue: #7d9cff;
+  --color-signal-violet: #b89aff;
   --color-signal-amber: #f4b457;
-  --color-signal-rose: #ff8d8d;
-  --color-signal-brass: #d9a45c;
+  --color-signal-copper: #ef8f64;
+  --color-signal-rose: #ff7f96;
+  --color-signal-brass: #e3c572;
   --color-signal-danger: #9a2b43;
   --color-signal-danger-hover: #b23953;
 }
@@ -47,11 +49,13 @@
   --color-signal-accent: #0b4f8c;
   --color-signal-accent-hover: #083d6e;
   --color-signal-action: #fcfdff;
-  --color-signal-cyan: #1b45a8;
-  --color-signal-blue: #1e4b99;
+  --color-signal-cyan: #075c82;
+  --color-signal-blue: #2845a8;
+  --color-signal-violet: #5b37a8;
   --color-signal-amber: #8a4a00;
-  --color-signal-rose: #a8241d;
-  --color-signal-brass: #7f5100;
+  --color-signal-copper: #9c3c13;
+  --color-signal-rose: #a81d37;
+  --color-signal-brass: #705305;
   & .ledger-skin { color-scheme: light; }
 }
 
@@ -70,11 +74,13 @@
   --color-signal-accent: #1f3d6b;
   --color-signal-accent-hover: #162d50;
   --color-signal-action: #faf6ee;
-  --color-signal-cyan: #244880;
-  --color-signal-blue: #2f4d85;
+  --color-signal-cyan: #1b4d70;
+  --color-signal-blue: #2c4485;
+  --color-signal-violet: #53357a;
   --color-signal-amber: #824906;
-  --color-signal-rose: #8f241f;
-  --color-signal-brass: #734c0c;
+  --color-signal-copper: #883816;
+  --color-signal-rose: #8f2035;
+  --color-signal-brass: #6b4f08;
   --color-signal-danger: #8a2232;
   --color-signal-danger-hover: #6f1a27;
   & .ledger-skin { color-scheme: light; }
@@ -203,10 +209,12 @@
     --color-signal-ink: #0f172a;
     --color-signal-muted: #45536a;
     --color-signal-accent: #0b4f8c;
-    --color-signal-cyan: #1b45a8;
-    --color-signal-blue: #1e4b99;
+    --color-signal-cyan: #075c82;
+    --color-signal-blue: #2845a8;
+    --color-signal-violet: #5b37a8;
     --color-signal-amber: #8a4a00;
-    --color-signal-rose: #a8241d;
+    --color-signal-copper: #9c3c13;
+    --color-signal-rose: #a81d37;
     color-scheme: light !important;
   }
 

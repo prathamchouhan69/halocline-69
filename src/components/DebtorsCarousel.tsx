@@ -60,7 +60,7 @@ export function DebtorsCarousel({
           const abs = Math.abs(offset);
           if (abs > 2) return null;
           const isCenter = offset === 0;
-          const tone = item.alert ? 'warning' : item.isTbd ? 'pending' : 'active';
+          const tone = item.alert ? 'warning' : item.isTbd ? 'copper' : role === 'debtors' ? 'receivable' : 'warning';
           const statusLabel = item.alert ? 'Review' : item.isTbd ? 'Rate TBD' : item.role;
 
           return (
@@ -99,8 +99,8 @@ export function DebtorsCarousel({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <StatusDot tone={tone} label={statusLabel} className="text-[11px] font-medium text-signal-muted" />
-                <span className="font-mono text-[11px] tabular-nums text-signal-muted">
+                <StatusDot tone={tone} label={statusLabel} className="text-xs font-medium text-signal-muted" />
+                <span className="font-mono text-xs tabular-nums text-signal-muted">
                   #{idx + 1}
                 </span>
               </div>
@@ -109,12 +109,12 @@ export function DebtorsCarousel({
               </p>
               <p
                 className={`mt-1 font-mono text-lg font-semibold tabular-nums ${
-                  role === 'debtors' ? 'text-signal-accent' : 'text-signal-amber'
+                  role === 'debtors' ? 'text-signal-blue' : 'text-signal-amber'
                 }`}
               >
                 {formatINR(item.amount)}
               </p>
-              <p className="mt-1.5 text-[11px] text-signal-muted">
+              <p className="mt-1.5 text-xs text-signal-muted">
                 {item.sharePct.toFixed(1)}% share
                 {item.interestPending > 0 ? ` · Int. ${formatINR(item.interestPending)}` : ''}
               </p>

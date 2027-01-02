@@ -167,7 +167,7 @@ export function OfflineIndicator() {
   return (
     <div
       role="status"
-      className="no-print fixed bottom-4 left-4 right-4 sm:right-auto z-50 flex items-center gap-2 rounded-xl border border-signal-amber/40 bg-signal-panel px-3.5 py-2.5 text-xs font-semibold text-signal-amber shadow-xl"
+      className="no-print fixed bottom-[calc(74px+env(safe-area-inset-bottom))] left-4 right-4 z-50 flex items-center gap-2 rounded-xl border border-signal-amber/40 bg-signal-panel px-3.5 py-2.5 text-xs font-semibold text-signal-amber shadow-xl md:bottom-4 md:right-auto"
     >
       <WifiOff className="size-4 shrink-0" />
       <span>Offline mode — Local ledger &amp; shorthand entry remain available.</span>

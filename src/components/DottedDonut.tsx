@@ -90,7 +90,7 @@ export function DottedDonut({
           )}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
-          <span className="text-xs font-semibold uppercase tracking-wide text-signal-muted">
+          <span className="text-xs font-semibold tracking-wide text-signal-muted">
             {centerLabel}
           </span>
           <span className="mt-0.5 font-mono text-sm font-bold tabular-nums text-signal-ink">
@@ -160,7 +160,7 @@ export function DottedDonut({
         )}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
-        <span className="text-xs font-semibold uppercase tracking-wide text-signal-muted">
+        <span className="text-xs font-semibold tracking-wide text-signal-muted">
           {centerLabel}
         </span>
         <span className="mt-0.5 font-mono text-sm font-bold tabular-nums text-signal-ink">

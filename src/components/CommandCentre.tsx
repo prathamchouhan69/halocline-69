@@ -1,5 +1,4 @@
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { motion } from 'framer-motion';
 import { formatINR } from '../ledger/engine';
 import { getSyncFreshness } from '../ledger/extras';
 import { formatReminderTiming, type MonthlyReminderAlert } from '../ledger/reminders';
@@ -9,9 +8,10 @@ import { getCopy } from '../lib/i18n';
 import type { AppLang } from '../theme/ThemeProvider';
 import { Mark, type MarkName } from './Mark';
 import { LedgerPond } from './LedgerPond';
+import { MotionStage3D } from './MotionStage3D';
 import { OverviewCharts } from './OverviewCharts';
 import { AnimatedCount, AnimatedINR } from './ui';
-import { LogoParticleField, StatusDot, TiltCard } from './ui/MotionPrimitives';
+import { LogoParticleField, StatusDot, TiltButton, TiltCard } from './ui/MotionPrimitives';
 
 export const panel = 'rounded-2xl border border-signal-line bg-signal-panel';
 export const subtleButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-signal-line px-3.5 text-sm font-semibold whitespace-nowrap text-signal-ink hover:bg-signal-raised transition-transform active:scale-[0.98] [&>svg]:shrink-0';
@@ -37,6 +37,7 @@ type Props = {
   onShare?: () => void;
   onOpenTour?: () => void;
   onOpenFlux?: () => void;
+  onOpen3dLab?: () => void;
   activeReminders?: MonthlyReminderAlert[];
   onOpenReminders?: () => void;
   onReviewReminder?: (alert: MonthlyReminderAlert) => void;
@@ -58,6 +59,7 @@ export function CommandCentre({
   onShare,
   onOpenTour,
   onOpenFlux,
+  onOpen3dLab,
   activeReminders,
   onOpenReminders,
   onReviewReminder,
@@ -65,6 +67,7 @@ export function CommandCentre({
   lang = 'en',
 }: Props) {
   const copy = getCopy(lang);
+  const [hero3d, setHero3d] = useState(true);
   const topReminder = activeReminders && activeReminders.length > 0 ? activeReminders[0] : null;
   const overdueQueue = buildOverdueQueue(b.partyBalances, state.futureMemos, state.controls.openingDate);
   const dueSoonCount = overdueQueue.filter(i => i.urgency === 'high' || i.urgency === 'medium').length;
@@ -73,11 +76,11 @@ export function CommandCentre({
     { label: copy.overview.receivables, value: b.debtorsPrincipal, note: copy.overview.receivablesNote, icon: 'incoming', colour: 'text-signal-blue', action: openParties },
     { label: copy.overview.payables, value: b.creditorsPrincipal, note: copy.overview.payablesNote, icon: 'outgoing', colour: 'text-signal-amber', action: openParties },
   ];
-  const queue: { label: string; count: number; icon: MarkName; colour: string; action: () => void }[] = [
-    { label: copy.overview.overdueLabel, count: dueSoonCount, icon: 'calendar', colour: dueSoonCount > 0 ? 'text-signal-amber' : 'text-signal-muted', action: openMemos },
-    { label: copy.overview.pendingTransfers, count: state.pendingTransfers.filter(t => t.status === 'PENDING').length, icon: 'transfer', colour: 'text-signal-blue', action: openRules },
-    { label: copy.overview.unreconciled, count: state.unreconciled.filter(d => d.status === 'UNRESOLVED').length, icon: 'rules', colour: 'text-signal-amber', action: openRules },
-    { label: copy.overview.futureMemos, count: state.futureMemos.filter(m => m.status !== 'PROMOTED').length, icon: 'note', colour: 'text-signal-accent', action: openMemos },
+  const queue: { label: string; count: number; icon: MarkName; colour: string; tone: 'warning' | 'receivable' | 'copper' | 'interest' | 'idle'; action: () => void }[] = [
+    { label: copy.overview.overdueLabel, count: dueSoonCount, icon: 'calendar', colour: dueSoonCount > 0 ? 'text-signal-amber' : 'text-signal-muted', tone: dueSoonCount > 0 ? 'warning' : 'idle', action: openMemos },
+    { label: copy.overview.pendingTransfers, count: state.pendingTransfers.filter(t => t.status === 'PENDING').length, icon: 'transfer', colour: 'text-signal-blue', tone: state.pendingTransfers.some(t => t.status === 'PENDING') ? 'receivable' : 'idle', action: openRules },
+    { label: copy.overview.unreconciled, count: state.unreconciled.filter(d => d.status === 'UNRESOLVED').length, icon: 'rules', colour: 'text-signal-copper', tone: state.unreconciled.some(d => d.status === 'UNRESOLVED') ? 'copper' : 'idle', action: openRules },
+    { label: copy.overview.futureMemos, count: state.futureMemos.filter(m => m.status !== 'PROMOTED').length, icon: 'note', colour: 'text-signal-violet', tone: state.futureMemos.some(m => m.status !== 'PROMOTED') ? 'interest' : 'idle', action: openMemos },
   ];
   const openingOnly = state.vouchers.length > 0 && state.vouchers.every(v => v.mode === 'OPENING');
   const recent = (openingOnly ? state.vouchers : state.vouchers.filter(v => v.mode !== 'OPENING')).slice(-4).reverse();
@@ -102,7 +105,7 @@ export function CommandCentre({
         <div className="flex flex-wrap items-center gap-2">
           {onOpenFlux && (
             <button type="button" onClick={onOpenFlux} className={subtleButton}>
-              <Mark name="flux" className="size-[16px] text-signal-accent" />
+              <Mark name="flux" className="size-[16px] text-signal-violet" />
               <span className="hidden sm:inline">{copy.overview.askFlux}</span>
             </button>
           )}
@@ -123,8 +126,11 @@ export function CommandCentre({
       </header>
 
       {topReminder && (
-        <section
-          aria-label={copy.reminders.bannerKicker}
+        <TiltCard
+          as="section"
+          immediate
+          maxTilt={1.5}
+          ariaLabel={copy.reminders.bannerKicker}
           className="flex flex-col gap-3 rounded-2xl border border-signal-amber/55 bg-signal-panel px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
         >
           <div className="flex min-w-0 items-start gap-3">
@@ -171,41 +177,67 @@ export function CommandCentre({
               </button>
             )}
           </div>
-        </section>
+        </TiltCard>
       )}
 
       <TiltCard as="section" immediate maxTilt={2.2} ariaLabel="Key ledger figures" className={`${panel} overflow-hidden`}>
         <div
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
-          className="relative isolate flex min-h-[190px] flex-col justify-between gap-4 overflow-hidden bg-linear-to-br from-signal-hero via-signal-panel to-signal-raised px-5 py-5 sm:min-h-[205px] sm:px-7 sm:py-6 lg:flex-row lg:items-end"
+          className="relative isolate flex min-h-[220px] flex-col justify-between gap-4 overflow-hidden bg-linear-to-br from-signal-hero via-signal-panel to-signal-raised px-5 py-5 sm:min-h-[248px] sm:px-7 sm:py-6 lg:flex-row lg:items-end"
         >
-          <div className="absolute inset-y-0 -right-36 -z-10 w-[300px] opacity-30 sm:right-0 sm:w-[440px] sm:opacity-90 lg:right-[13%] lg:w-[53%]">
-            <LogoParticleField balanced={b.isBalanced} pointerOffset={heroPointer} />
+          <div className="pointer-events-none absolute inset-y-0 -right-24 -z-10 w-[240px] opacity-75 sm:right-2 sm:w-[380px] sm:opacity-95 lg:right-[14%] lg:w-[46%]">
+            {hero3d ? (
+              <MotionStage3D balances={b} mode="core" compact />
+            ) : (
+              <LogoParticleField balanced={b.isBalanced} pointerOffset={heroPointer} />
+            )}
           </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-r from-signal-hero via-signal-hero/75 to-transparent sm:via-signal-hero/20 lg:hidden"
+          />
           <div className="relative min-w-0">
             <p className="flex items-center gap-2 text-sm font-semibold text-signal-accent"><Mark name="layers" className="size-4" /> {copy.overview.netPosition}</p>
             <p className="mt-2 break-words font-mono tabular-nums text-[clamp(1.9rem,6vw,3.7rem)] font-medium leading-none tracking-[-.05em]"><AnimatedINR value={b.netInclConfirmedInterest} /></p>
             <p className="mt-3 text-sm text-signal-muted">{copy.overview.inclInterest}</p>
           </div>
-          <button type="button" onClick={openReports} aria-label={`${b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}: open reports`} className="relative inline-flex min-h-11 max-w-full items-center gap-2 self-start rounded-lg border border-signal-line bg-signal-base/95 px-3 text-left text-sm font-semibold whitespace-nowrap hover:bg-signal-raised transition-transform active:scale-[0.98] lg:self-end">
-            <StatusDot
-              tone={b.isBalanced ? 'balanced' : 'warning'}
-              label={b.isBalanced ? copy.overview.balanced : copy.overview.outOfBalance}
-              className="text-sm font-semibold text-signal-ink"
-            />
-            <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
-          </button>
+          <div className="relative flex flex-wrap items-center gap-2 self-start lg:self-end">
+            <button
+              type="button"
+              onClick={() => setHero3d((v) => !v)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-signal-line bg-signal-base/95 px-2.5 text-xs font-semibold whitespace-nowrap text-signal-muted hover:bg-signal-raised hover:text-signal-ink cursor-pointer"
+            >
+              <Mark name={hero3d ? 'cube3d' : 'layers'} className="size-3.5 text-signal-violet" />
+              <span>{hero3d ? '3D On' : '2D Saver'}</span>
+            </button>
+            {onOpen3dLab && (
+              <button
+                type="button"
+                onClick={onOpen3dLab}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-signal-line bg-signal-base/95 px-2.5 text-xs font-semibold whitespace-nowrap text-signal-ink hover:bg-signal-raised cursor-pointer"
+              >
+                <Mark name="cube3d" className="size-3.5 text-signal-cyan" />
+                <span>3D Lab</span>
+              </button>
+            )}
+            <button type="button" onClick={openReports} aria-label={`${b.isBalanced ? 'Debits and credits are balanced' : 'Ledger is out of balance'}: open reports`} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-signal-line bg-signal-base/95 px-3 text-left text-sm font-semibold whitespace-nowrap hover:bg-signal-raised transition-transform active:scale-[0.98] cursor-pointer">
+              <StatusDot
+                tone={b.isBalanced ? 'balanced' : 'warning'}
+                label={b.isBalanced ? copy.overview.balanced : copy.overview.outOfBalance}
+                className="text-sm font-semibold text-signal-ink"
+              />
+              <Mark name="diagonal" className="size-4 shrink-0 text-signal-muted" />
+            </button>
+          </div>
         </div>
         <div className="grid divide-y divide-signal-line border-t border-signal-line min-[550px]:grid-cols-3 min-[550px]:divide-x min-[550px]:divide-y-0">
-          {metrics.map(metric => (
-            <motion.button
+          {metrics.map((metric, idx) => (
+            <TiltButton
               key={metric.label}
-              type="button"
               onClick={metric.action}
-              whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.99 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              delay={0.04 + idx * 0.04}
+              maxTilt={4.2}
               className="min-w-0 px-5 py-4 text-left hover:bg-signal-raised focus-visible:-outline-offset-3 sm:px-7 cursor-pointer"
             >
               <span className="flex items-center justify-between gap-2">
@@ -214,7 +246,7 @@ export function CommandCentre({
               </span>
               <span className="mt-2 block break-words font-mono tabular-nums text-[clamp(1.15rem,3vw,1.65rem)] font-medium leading-tight tracking-[-.04em]"><AnimatedINR value={metric.value} /></span>
               <span className="mt-1 block text-sm leading-5 text-signal-muted">{metric.note}</span>
-            </motion.button>
+            </TiltButton>
           ))}
         </div>
       </TiltCard>
@@ -248,7 +280,7 @@ export function CommandCentre({
                 <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-signal-raised ${item.colour}`}><Mark name={item.icon} className="size-[17px]" /></span>
                 <span className="min-w-0 flex-1">{item.label}</span>
                 <StatusDot
-                  tone={item.count > 0 ? (item.icon === 'transfer' || item.icon === 'note' ? 'active' : 'warning') : 'idle'}
+                  tone={item.tone}
                   label={String(item.count)}
                   showLabel={false}
                   decorative
@@ -281,7 +313,7 @@ export function CommandCentre({
           <ul className="mt-3 divide-y divide-signal-line">
             {recent.map(voucher => (
               <li key={voucher.voucherId} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-signal-raised text-signal-accent"><Mark name="note" className="size-[18px]" /></span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-signal-raised text-signal-brass"><Mark name="note" className="size-[18px]" /></span>
                 <span className="min-w-[120px] flex-1 break-words text-signal-ink">
                   {voucher.mode === 'OPENING'
                     ? `Opening snapshot · ${b.partyBalances.filter((p) => p.principalReceivable > 0).length} debtors, ${b.partyBalances.filter((p) => p.principalPayable > 0).length} creditors, ${formatINR(b.confirmedInterestReceivable)} interest`

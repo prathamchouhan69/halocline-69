@@ -276,15 +276,15 @@ export function FluxDrawer({
                   : copy.flux.verifiedTag;
             const toneClass =
               msg.kind === 'approval'
-                ? 'border-signal-amber/40 bg-signal-base'
+                ? 'border-signal-amber/45 bg-signal-base'
                 : msg.kind === 'suggestion'
-                  ? 'border-signal-line bg-signal-base'
+                  ? 'border-signal-violet/35 bg-signal-base'
                   : 'border-signal-accent/35 bg-signal-hero/55';
             const tagTone =
               msg.kind === 'approval'
                 ? 'text-signal-amber'
                 : msg.kind === 'suggestion'
-                  ? 'text-signal-muted'
+                  ? 'text-signal-violet'
                   : 'text-signal-accent';
             return (
               <div key={msg.id} className={`rounded-2xl border p-4 text-sm ${toneClass}`}>

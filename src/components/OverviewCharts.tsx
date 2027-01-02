@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import {
   Area,
@@ -34,7 +34,7 @@ import { DebtorsCarousel } from './DebtorsCarousel';
 import { DottedDonut } from './DottedDonut';
 import { Mark } from './Mark';
 import { AnimatedCount, AnimatedINR } from './ui';
-import { StatusDot, TiltCard, type StatusTone } from './ui/MotionPrimitives';
+import { StatusDot, TiltCard, useTiltMotion, type StatusTone } from './ui/MotionPrimitives';
 
 const cardClass = 'rounded-2xl border border-signal-line bg-signal-panel';
 const tabBase =
@@ -48,15 +48,15 @@ type KpiId = 'inflow' | 'outflow' | 'netpl' | 'pending';
 const DEFAULT_KPI_ORDER: KpiId[] = ['inflow', 'outflow', 'netpl', 'pending'];
 
 const ACCOUNT_COLOURS: Record<LiquidAccountCode, string> = {
-  CASH: 'var(--color-signal-accent)',
+  CASH: 'var(--color-signal-cyan)',
   UCO: 'var(--color-signal-blue)',
   AXIS: 'var(--color-signal-amber)',
 };
 
 const EXPENSE_PALETTE = [
-  'var(--color-signal-accent)',
+  'var(--color-signal-copper)',
   'var(--color-signal-amber)',
-  'var(--color-signal-blue)',
+  'var(--color-signal-violet)',
   'var(--color-signal-rose)',
   'var(--color-signal-brass)',
   'var(--color-signal-cyan)',
@@ -66,19 +66,124 @@ const AGING_COLOURS: Record<AgingBucket['key'], string> = {
   overdue: 'var(--color-signal-rose)',
   today: 'var(--color-signal-amber)',
   week: 'var(--color-signal-accent)',
-  month: 'var(--color-signal-blue)',
+  month: 'var(--color-signal-violet)',
   later: 'var(--color-signal-cyan)',
-  tbd: 'var(--color-signal-brass)',
+  tbd: 'var(--color-signal-copper)',
 };
 
 const AGING_TONES: Record<AgingBucket['key'], StatusTone> = {
   overdue: 'error',
   today: 'warning',
   week: 'active',
-  month: 'active',
-  later: 'idle',
-  tbd: 'pending',
+  month: 'interest',
+  later: 'liquid',
+  tbd: 'copper',
 };
+
+interface KpiCardDescriptor {
+  label: string;
+  tone: StatusTone;
+  value: ReactNode;
+  valueClass: string;
+  sub: string;
+  onClick: () => void;
+}
+
+function DraggableKpiCard({
+  card,
+  index,
+  total,
+  isDragging,
+  onDragStart,
+  onDragEnd,
+  onDrop,
+  onMove,
+}: {
+  card: KpiCardDescriptor;
+  index: number;
+  total: number;
+  isDragging: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDrop: () => void;
+  onMove: (delta: -1 | 1) => void;
+}) {
+  const {
+    ref,
+    reduced,
+    canTilt,
+    sheen,
+    smoothGlowOpacity,
+    tiltStyle,
+    handlePointerMove,
+    handlePointerLeave,
+  } = useTiltMotion<HTMLDivElement>(4.2, !isDragging);
+
+  return (
+    <motion.div
+      ref={ref}
+      layout
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={onDrop}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      style={tiltStyle}
+      initial={reduced ? false : { opacity: 0, y: 12, scale: 0.985 }}
+      whileInView={reduced ? undefined : { opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 'some' }}
+      transition={{ duration: 0.34, delay: 0.03 + index * 0.04, ease: [0.16, 1, 0.3, 1] }}
+      className={`group relative min-w-0 overflow-hidden rounded-xl border bg-signal-base/65 p-3.5 transition-colors hover:bg-signal-raised will-change-transform ${
+        isDragging ? 'border-signal-accent opacity-70' : 'border-signal-line/80'
+      }`}
+    >
+      <div className="relative z-10 flex items-start justify-between gap-1">
+        <button
+          type="button"
+          onClick={card.onClick}
+          className="min-w-0 flex-1 text-left cursor-pointer"
+        >
+          <StatusDot tone={card.tone} label={card.label} className="text-xs font-semibold text-signal-muted" />
+          <span className={`mt-1 block font-mono text-base font-semibold tabular-nums sm:text-lg ${card.valueClass}`}>
+            {card.value}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-signal-muted">
+            {card.sub}
+          </span>
+        </button>
+        <div className="flex shrink-0 flex-col gap-0.5 opacity-75 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          <button
+            type="button"
+            onClick={() => onMove(-1)}
+            disabled={index === 0}
+            aria-label={`Move ${card.label} left`}
+            className="grid size-7 place-items-center rounded-md text-signal-muted hover:bg-signal-panel hover:text-signal-ink disabled:opacity-25 cursor-pointer"
+          >
+            <Mark name="chevron" className="size-3.5 rotate-180" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onMove(1)}
+            disabled={index === total - 1}
+            aria-label={`Move ${card.label} right`}
+            className="grid size-7 place-items-center rounded-md text-signal-muted hover:bg-signal-panel hover:text-signal-ink disabled:opacity-25 cursor-pointer"
+          >
+            <Mark name="chevron" className="size-3.5" />
+          </button>
+        </div>
+      </div>
+      {canTilt && (
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit]"
+          style={{ background: sheen, opacity: smoothGlowOpacity }}
+        />
+      )}
+    </motion.div>
+  );
+}
 
 function compactINR(value: number): string {
   const abs = Math.abs(value);
@@ -128,7 +233,7 @@ function SignalTooltip({
           </div>
         ))}
       </div>
-      {extra && <p className="mt-1.5 border-t border-signal-line pt-1.5 text-[11px] text-signal-muted">{extra}</p>}
+      {extra && <p className="mt-1.5 border-t border-signal-line pt-1.5 text-xs text-signal-muted">{extra}</p>}
     </div>
   );
 }
@@ -334,28 +439,28 @@ export function OverviewCharts({
   > = {
     inflow: {
       label: `${hi ? 'अवधि आवक' : 'Period inflow'}${accountFilter ? ` (${accountFilter})` : ''}`,
-      tone: analytics.periodTotals.inflow > 0 ? 'active' : 'idle',
+      tone: analytics.periodTotals.inflow > 0 ? 'liquid' : 'idle',
       value: <AnimatedINR value={analytics.periodTotals.inflow} />,
       sub: `${analytics.periodTotals.voucherCount} ${
         hi ? 'पोस्टेड वाउचर' : analytics.periodTotals.voucherCount === 1 ? 'posted voucher' : 'posted vouchers'
       }`,
-      valueClass: 'text-signal-accent',
+      valueClass: 'text-signal-cyan',
       onClick: () => setTrendTab('cashflow'),
     },
     outflow: {
       label: `${hi ? 'अवधि जावक' : 'Period outflow'}${accountFilter ? ` (${accountFilter})` : ''}`,
-      tone: analytics.periodTotals.outflow > 0 ? 'warning' : 'idle',
+      tone: analytics.periodTotals.outflow > 0 ? 'copper' : 'idle',
       value: <AnimatedINR value={analytics.periodTotals.outflow} />,
       sub: `Net: ${formatINR(analytics.periodTotals.netCashflow)}`,
-      valueClass: 'text-signal-amber',
+      valueClass: 'text-signal-copper',
       onClick: () => setTrendTab('cashflow'),
     },
     netpl: {
       label: hi ? 'शुद्ध लाभ-हानि' : 'Period net P&L',
-      tone: analytics.periodTotals.netPL < 0 ? 'error' : analytics.periodTotals.netPL > 0 ? 'active' : 'idle',
+      tone: analytics.periodTotals.netPL < 0 ? 'error' : analytics.periodTotals.netPL > 0 ? 'interest' : 'idle',
       value: <AnimatedINR value={analytics.periodTotals.netPL} />,
       sub: `${hi ? 'खर्च' : 'Expenses'}: ${formatINR(analytics.periodTotals.expenses)}`,
-      valueClass: analytics.periodTotals.netPL < 0 ? 'text-signal-rose' : 'text-signal-ink',
+      valueClass: analytics.periodTotals.netPL < 0 ? 'text-signal-rose' : analytics.periodTotals.netPL > 0 ? 'text-signal-violet' : 'text-signal-ink',
       onClick: () => setExpenseTab('monthly'),
     },
     pending: {
@@ -363,7 +468,7 @@ export function OverviewCharts({
       tone: analytics.totalPendingItems > 0 ? 'warning' : 'balanced',
       value: <AnimatedCount value={analytics.totalPendingItems} />,
       sub: `${analytics.tbdPartyCount} TBD · ${hi ? 'देखें' : 'view queue'}`,
-      valueClass: 'text-signal-blue',
+      valueClass: 'text-signal-amber',
       onClick: () => (onOpenReminders ? onOpenReminders() : openMemos()),
     },
   };
@@ -436,7 +541,7 @@ export function OverviewCharts({
         </div>
 
         <div className="mt-3 flex flex-wrap items-end gap-2.5 border-t border-signal-line/70 pt-3">
-          <label className="flex min-w-[140px] flex-1 flex-col gap-1 text-[11px] font-semibold text-signal-muted sm:flex-none">
+          <label className="flex min-w-[140px] flex-1 flex-col gap-1 text-xs font-semibold text-signal-muted sm:flex-none">
             <span>{hi ? 'से' : 'From'}</span>
             <input
               type="date"
@@ -445,7 +550,7 @@ export function OverviewCharts({
               className="min-h-10 rounded-lg border border-signal-line bg-signal-base px-2.5 font-mono text-xs text-signal-ink"
             />
           </label>
-          <label className="flex min-w-[140px] flex-1 flex-col gap-1 text-[11px] font-semibold text-signal-muted sm:flex-none">
+          <label className="flex min-w-[140px] flex-1 flex-col gap-1 text-xs font-semibold text-signal-muted sm:flex-none">
             <span>{hi ? 'तक' : 'To'}</span>
             <input
               type="date"
@@ -520,62 +625,19 @@ export function OverviewCharts({
 
         {/* 4 Rearrangeable Compact Period KPI Cards (Video 07) */}
         <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {kpiOrder.map((id, idx) => {
-            const card = kpiCards[id];
-            const isDragging = draggedKpi === id;
-            return (
-              <motion.div
-                key={id}
-                layout
-                draggable
-                onDragStart={() => setDraggedKpi(id)}
-                onDragEnd={() => setDraggedKpi(null)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => dropKpiOn(id)}
-                whileHover={{ y: -2 }}
-                transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                className={`group relative min-w-0 rounded-xl border bg-signal-base/65 p-3.5 transition-colors hover:bg-signal-raised ${
-                  isDragging ? 'border-signal-accent opacity-70' : 'border-signal-line/80'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-1">
-                  <button
-                    type="button"
-                    onClick={card.onClick}
-                    className="min-w-0 flex-1 text-left cursor-pointer"
-                  >
-                    <StatusDot tone={card.tone} label={card.label} className="text-[11px] font-semibold text-signal-muted" />
-                    <span className={`mt-1 block font-mono text-base font-semibold tabular-nums sm:text-lg ${card.valueClass}`}>
-                      {card.value}
-                    </span>
-                    <span className="mt-0.5 block truncate text-[11px] text-signal-muted">
-                      {card.sub}
-                    </span>
-                  </button>
-                  <div className="flex shrink-0 flex-col gap-0.5 opacity-75 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                    <button
-                      type="button"
-                      onClick={() => moveKpi(id, -1)}
-                      disabled={idx === 0}
-                      aria-label={`Move ${card.label} left`}
-                      className="grid size-7 place-items-center rounded-md text-signal-muted hover:bg-signal-panel hover:text-signal-ink disabled:opacity-25 cursor-pointer"
-                    >
-                      <Mark name="chevron" className="size-3.5 rotate-180" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => moveKpi(id, 1)}
-                      disabled={idx === kpiOrder.length - 1}
-                      aria-label={`Move ${card.label} right`}
-                      className="grid size-7 place-items-center rounded-md text-signal-muted hover:bg-signal-panel hover:text-signal-ink disabled:opacity-25 cursor-pointer"
-                    >
-                      <Mark name="chevron" className="size-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
+          {kpiOrder.map((id, idx) => (
+            <DraggableKpiCard
+              key={id}
+              card={kpiCards[id]}
+              index={idx}
+              total={kpiOrder.length}
+              isDragging={draggedKpi === id}
+              onDragStart={() => setDraggedKpi(id)}
+              onDragEnd={() => setDraggedKpi(null)}
+              onDrop={() => dropKpiOn(id)}
+              onMove={(delta) => moveKpi(id, delta)}
+            />
+          ))}
         </div>
       </TiltCard>
 
@@ -643,11 +705,11 @@ export function OverviewCharts({
                   type="monotone"
                   dataKey="netExcl"
                   name="Net excl. interest"
-                  stroke="var(--color-signal-blue)"
+                  stroke="var(--color-signal-violet)"
                   strokeWidth={2}
                   strokeDasharray="4 4"
                   fill="none"
-                  dot={{ r: 4, fill: 'var(--color-signal-blue)', stroke: 'var(--color-signal-panel)', strokeWidth: 2 }}
+                  dot={{ r: 4, fill: 'var(--color-signal-violet)', stroke: 'var(--color-signal-panel)', strokeWidth: 2 }}
                   activeDot={{ r: 5 }}
                 />
               </AreaChart>
@@ -655,7 +717,7 @@ export function OverviewCharts({
           )
         )}
         {trendTab === 'net' && analytics.netWorthSeries.length === 1 && (
-          <p className="mt-2 text-[11px] text-signal-muted">
+          <p className="mt-2 text-xs text-signal-muted">
             {hi
               ? 'यह ओपनिंग स्नैपशॉट है — अगली तारीख़ पर एंट्री पोस्ट करते ही ट्रेंड लाइन अपने आप बन जाएगी।'
               : `Single-date snapshot (${formatINR(analytics.netWorthSeries[0].netIncl)} incl. / ${formatINR(analytics.netWorthSeries[0].netExcl)} excl.) — trend lines grow automatically as you post entries on new dates.`}
@@ -698,7 +760,7 @@ export function OverviewCharts({
               <Tooltip content={<SignalTooltip />} />
               <Legend wrapperStyle={{ fontSize: 12, color: 'var(--color-signal-muted)' }} />
               <ReferenceLine y={0} stroke={gridStroke} />
-              <Line type="monotone" dataKey="cash" name="Cash in hand" stroke="var(--color-signal-accent)" strokeWidth={2.5} dot={{ r: 4 }} />
+              <Line type="monotone" dataKey="cash" name="Cash in hand" stroke="var(--color-signal-cyan)" strokeWidth={2.5} dot={{ r: 4 }} />
               <Line type="monotone" dataKey="uco" name="UCO Bank" stroke="var(--color-signal-blue)" strokeWidth={2.2} dot={{ r: 4 }} />
               <Line type="monotone" dataKey="axis" name="Axis Bank" stroke="var(--color-signal-amber)" strokeWidth={2.2} dot={{ r: 4 }} />
             </LineChart>
@@ -726,7 +788,7 @@ export function OverviewCharts({
               <CartesianGrid stroke={gridStroke} strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="name"
-                tick={{ fill: 'var(--color-signal-muted)', fontSize: 10.5 }}
+                tick={{ fill: 'var(--color-signal-muted)', fontSize: 12 }}
                 axisLine={{ stroke: gridStroke }}
                 tickLine={false}
                 interval={0}
@@ -740,13 +802,17 @@ export function OverviewCharts({
                   <Cell
                     key={entry.name}
                     fill={
-                      entry.group === 'Assets'
-                        ? 'var(--color-signal-accent)'
-                        : entry.group === 'Liabilities'
-                          ? 'var(--color-signal-amber)'
-                          : entry.amount < 0
-                            ? 'var(--color-signal-rose)'
-                            : 'var(--color-signal-blue)'
+                      entry.name.includes('Cash')
+                        ? 'var(--color-signal-cyan)'
+                        : entry.name.includes('Receivable')
+                          ? 'var(--color-signal-blue)'
+                          : entry.name.includes('Interest')
+                            ? 'var(--color-signal-violet)'
+                            : entry.group === 'Liabilities'
+                              ? 'var(--color-signal-copper)'
+                              : entry.amount < 0
+                                ? 'var(--color-signal-rose)'
+                                : 'var(--color-signal-accent)'
                     }
                   />
                 ))}
@@ -802,7 +868,7 @@ export function OverviewCharts({
                     }`}
                   >
                     <StatusDot
-                      tone={slice.isNegative ? 'error' : slice.code === 'AXIS' ? 'warning' : 'active'}
+                      tone={slice.isNegative ? 'error' : slice.code === 'CASH' ? 'liquid' : slice.code === 'UCO' ? 'receivable' : 'warning'}
                       label={slice.name}
                       className="min-w-0 truncate text-xs font-semibold text-signal-ink"
                     />
@@ -810,7 +876,7 @@ export function OverviewCharts({
                       <span className={`block font-mono text-xs font-semibold tabular-nums ${slice.isNegative ? 'text-signal-rose' : 'text-signal-ink'}`}>
                         {formatINR(slice.balance)}
                       </span>
-                      <span className="block font-mono text-[11px] tabular-nums text-signal-muted">
+                      <span className="block font-mono text-xs tabular-nums text-signal-muted">
                         {slice.sharePct.toFixed(1)}%
                       </span>
                     </span>
@@ -946,11 +1012,11 @@ export function OverviewCharts({
               <YAxis tickFormatter={compactINR} tick={tickStyle} axisLine={false} tickLine={false} width={58} />
               <Tooltip content={<SignalTooltip />} />
               <Legend wrapperStyle={{ fontSize: 12, color: 'var(--color-signal-muted)' }} />
-              <Bar dataKey="posted" name="Posted (range)" fill="var(--color-signal-accent)" radius={[6, 6, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="posted" name="Posted (range)" fill="var(--color-signal-violet)" radius={[6, 6, 0, 0]} maxBarSize={48} />
               <Bar dataKey="projectedMonthly" name="Projected / month" fill="var(--color-signal-brass)" radius={[6, 6, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ChartFrame>
-          <p className="mt-2.5 text-[11px] leading-relaxed text-signal-muted">
+          <p className="mt-2.5 text-xs leading-relaxed text-signal-muted">
             {analytics.tbdPartyCount > 0
               ? `Explicit rates only (${formatINR(analytics.projectedMonthlyPayable)}/mo payable run-rate). ${analytics.tbdPartyCount} TBD-rate ${analytics.tbdPartyCount === 1 ? 'party is' : 'parties are'} intentionally excluded until you confirm their rates.`
               : 'Computed strictly from explicit party interest rates and active recurring interest memos.'}
@@ -1044,10 +1110,10 @@ export function OverviewCharts({
                 <Tooltip content={<SignalTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 12, color: 'var(--color-signal-muted)' }} />
                 <ReferenceLine y={0} stroke={gridStroke} />
-                <Bar dataKey="interestIncome" name="Interest in" fill="var(--color-signal-accent)" radius={[5, 5, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="interestExpense" name="Interest paid" fill="var(--color-signal-brass)" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="interestIncome" name="Interest in" fill="var(--color-signal-violet)" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="interestExpense" name="Interest paid" fill="var(--color-signal-copper)" radius={[5, 5, 0, 0]} maxBarSize={28} />
                 <Bar dataKey="operatingExpenses" name="Expenses" fill="var(--color-signal-amber)" radius={[5, 5, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="netPL" name="Net P&L" fill="var(--color-signal-blue)" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="netPL" name="Net P&L" fill="var(--color-signal-accent)" radius={[5, 5, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ChartFrame>
           )}
@@ -1169,7 +1235,7 @@ export function OverviewCharts({
             </ChartFrame>
           )}
           {analytics.offLedgerTotal > 0 && (
-            <p className="mt-2.5 text-[11px] leading-relaxed text-signal-muted">
+            <p className="mt-2.5 text-xs leading-relaxed text-signal-muted">
               Includes off-ledger contingent memo (<span className="font-mono tabular-nums">{formatINR(analytics.offLedgerTotal)}</span>) tracked separately and excluded from Net Position.
             </p>
           )}
