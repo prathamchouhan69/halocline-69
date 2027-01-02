@@ -42,7 +42,8 @@ const tabBase =
 const tabActive = 'bg-signal-accent text-signal-action';
 const tabIdle = 'text-signal-muted hover:bg-signal-raised hover:text-signal-ink';
 
-const KPI_ORDER_KEY = 'neel_overview_kpi_order_v1';
+const KPI_ORDER_KEY = 'rta_overview_kpi_order_v1';
+const LEGACY_KPI_ORDER_KEY = 'neel_overview_kpi_order_v1';
 type KpiId = 'inflow' | 'outflow' | 'netpl' | 'pending';
 const DEFAULT_KPI_ORDER: KpiId[] = ['inflow', 'outflow', 'netpl', 'pending'];
 
@@ -216,7 +217,8 @@ export function OverviewCharts({
   const [kpiOrder, setKpiOrder] = useState<KpiId[]>(() => {
     if (typeof window === 'undefined') return DEFAULT_KPI_ORDER;
     try {
-      const saved = JSON.parse(window.localStorage.getItem(KPI_ORDER_KEY) || 'null');
+      const raw = window.localStorage.getItem(KPI_ORDER_KEY) || window.localStorage.getItem(LEGACY_KPI_ORDER_KEY);
+      const saved = JSON.parse(raw || 'null');
       if (Array.isArray(saved) && saved.length === 4 && DEFAULT_KPI_ORDER.every((id) => saved.includes(id))) {
         return saved as KpiId[];
       }
@@ -305,7 +307,7 @@ export function OverviewCharts({
   const accountName = (code: LiquidAccountCode) =>
     code === 'CASH' ? 'Cash in hand' : code === 'UCO' ? 'UCO Bank' : 'Axis Bank';
 
-  const tickStyle = { fill: 'var(--color-signal-muted)', fontSize: 11 };
+  const tickStyle = { fill: 'var(--color-signal-muted)', fontSize: 12, fontFamily: 'var(--font-mono)' };
   const gridStroke = 'var(--color-signal-line)';
 
   const openAgingBucket = (key: AgingBucket['key']) => {
@@ -550,24 +552,24 @@ export function OverviewCharts({
                       {card.sub}
                     </span>
                   </button>
-                  <div className="flex shrink-0 flex-col gap-0.5 opacity-60 transition-opacity group-hover:opacity-100">
+                  <div className="flex shrink-0 flex-col gap-0.5 opacity-75 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                     <button
                       type="button"
                       onClick={() => moveKpi(id, -1)}
                       disabled={idx === 0}
                       aria-label={`Move ${card.label} left`}
-                      className="grid size-6 place-items-center rounded text-[11px] text-signal-muted hover:bg-signal-panel hover:text-signal-ink disabled:opacity-25 cursor-pointer"
+                      className="grid size-7 place-items-center rounded-md text-signal-muted hover:bg-signal-panel hover:text-signal-ink disabled:opacity-25 cursor-pointer"
                     >
-                      ‹
+                      <Mark name="chevron" className="size-3.5 rotate-180" />
                     </button>
                     <button
                       type="button"
                       onClick={() => moveKpi(id, 1)}
                       disabled={idx === kpiOrder.length - 1}
                       aria-label={`Move ${card.label} right`}
-                      className="grid size-6 place-items-center rounded text-[11px] text-signal-muted hover:bg-signal-panel hover:text-signal-ink disabled:opacity-25 cursor-pointer"
+                      className="grid size-7 place-items-center rounded-md text-signal-muted hover:bg-signal-panel hover:text-signal-ink disabled:opacity-25 cursor-pointer"
                     >
-                      ›
+                      <Mark name="chevron" className="size-3.5" />
                     </button>
                   </div>
                 </div>
@@ -616,14 +618,14 @@ export function OverviewCharts({
             <ChartFrame height={255} mounted={mounted} label="Net worth trend chart">
               <AreaChart data={analytics.netWorthSeries} margin={{ top: 10, right: 12, left: 4, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="neelNetFill" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id="rtaNetFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="var(--color-signal-accent)" stopOpacity={0.34} />
                     <stop offset="95%" stopColor="var(--color-signal-accent)" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke={gridStroke} strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tick={tickStyle} axisLine={{ stroke: gridStroke }} tickLine={false} />
-                <YAxis tickFormatter={compactINR} tick={tickStyle} axisLine={false} tickLine={false} width={58} />
+                <YAxis tickFormatter={compactINR} tick={tickStyle} axisLine={false} tickLine={false} width={60} />
                 <Tooltip content={<SignalTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 12, color: 'var(--color-signal-muted)' }} />
                 <ReferenceLine y={0} stroke={gridStroke} />
@@ -633,7 +635,7 @@ export function OverviewCharts({
                   name="Net incl. interest"
                   stroke="var(--color-signal-accent)"
                   strokeWidth={2.5}
-                  fill="url(#neelNetFill)"
+                  fill="url(#rtaNetFill)"
                   dot={{ r: 5, fill: 'var(--color-signal-accent)', stroke: 'var(--color-signal-panel)', strokeWidth: 2 }}
                   activeDot={{ r: 6 }}
                 />

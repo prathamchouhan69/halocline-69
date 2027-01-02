@@ -768,7 +768,7 @@ export function EntryView({
       toast(`Posted ${result.voucherId} — ledger balanced!`);
     } else if (result.transferId) {
       setSuccessInfo({
-        text: `Saved pending transfer ${result.transferId} · Zero balance effect until finalized.`,
+        text: `Saved pending transfer ${result.transferId} · Zero balance effect until finalised.`,
       });
       toast(`Pending transfer ${result.transferId} saved.`, 'info');
     }
@@ -1376,7 +1376,7 @@ export function EntryView({
       toast(`Posted ${result.voucherId} — ledger balanced!`);
     } else if (result.transferId) {
       setSuccessInfo({
-        text: `Saved pending transfer ${result.transferId} · Zero balance effect until finalized.`,
+        text: `Saved pending transfer ${result.transferId} · Zero balance effect until finalised.`,
       });
       pushChatEntry({
         prompt: recordedPrompt,

@@ -572,42 +572,43 @@ function setupLedger() {
 
   // Parties (16 debtors, 5 creditors, 5 settled)
   const debtors = [
-    ['P0002', 'RAMA', 'Rama bhaiya', 'rama', 50000, 0, ''],
-    ['P0007', 'BILLU', 'Billu bhaiya', 'billu', 50000, 0, ''],
-    ['P0003', 'DBL', 'DBL Paver Block Labour', 'dbl,paver,labour', 37000, 0, ''],
-    ['P0004', 'AMIT', 'Amit chacha', 'amit,chacha', 30000, 0, 'Mode pending (-₹10k)'],
-    ['P0012', 'ARPIT', 'Arpit', 'arpit', 30000, 0, ''],
-    ['P0005', 'KITTU', 'Kittu', 'kittu', 28000, 0, 'OVERDUE'],
-    ['P0006', 'AMANU', 'Aman Uddin', 'aman uddin', 27000, 0, ''],
-    ['P0008', 'ASHISH', 'Ashish bhaiya', 'ashish', 20000, 0, ''],
-    ['P0009', 'GOLU', 'Golu bhaiya', 'golu', 20000, 0, ''],
-    ['P0010', 'RAJAT', 'Rajat', 'rajat', 16700, 0, ''],
-    ['P0001', 'PULSAR', 'Pulsar/Dinesh', 'pulsar,dinesh,dinesh bhaiya,pulsar bike', 10000, 0, ''],
-    ['P0011', 'MUKKU', 'Mukku', 'mukku', 10000, 0, 'OVERDUE'],
-    ['P0013', 'RAHUL', 'Rahul', 'rahul', 8000, 2000, ''],
-    ['P0026', 'SCOOTY', 'Scooty', 'scooty,scooter', 6000, 0, ''],
-    ['P0014', 'MONU', 'Monu bhaiya', 'monu', 5000, 0, ''],
-    ['P0015', 'ANUBHAV', 'Anubhav', 'anubhav', 2000, 0, '']
+    ['P0002', 'RAMA', 'Rama bhaiya', 'rama', 50000, 0, '', '+₹10k cash Dec 31; after +₹1k Dec 29'],
+    ['P0007', 'BILLU', 'Billu bhaiya', 'billu', 50000, 0, '', '₹3k interest received cash; after +₹10k cash, +₹15k Dec 31 & −₹5k Dec 28'],
+    ['P0003', 'DBL', 'DBL Paver Block Labour', 'dbl,paver,labour', 37000, 0, '', '+₹2k Dec 31 — Paver Block Labour'],
+    ['P0004', 'AMIT', 'Amit chacha', 'amit,chacha', 30000, 0, 'Mode pending (-₹10k)', '−₹10k mode pending; ₹1k interest received cash'],
+    ['P0012', 'ARPIT', 'Arpit', 'arpit', 30000, 0, '', '−₹10k cash repaid; was ₹40k. Creditor side settled −₹30k cash Dec 28'],
+    ['P0005', 'KITTU', 'Kittu', 'kittu', 28000, 0, 'OVERDUE', 'Alert · Principal ₹28,000 as of 01 Jan 2027'],
+    ['P0006', 'AMANU', 'Aman Uddin', 'aman uddin', 27000, 0, '', 'Principal ₹27,000 as of 01 Jan 2027'],
+    ['P0008', 'ASHISH', 'Ashish bhaiya', 'ashish', 20000, 0, '', 'Principal ₹20,000 as of 01 Jan 2027'],
+    ['P0009', 'GOLU', 'Golu bhaiya', 'golu', 20000, 0, '', 'Principal ₹20,000 as of 01 Jan 2027'],
+    ['P0010', 'RAJAT', 'Rajat', 'rajat', 16700, 0, '', 'Principal ₹16,700 as of 01 Jan 2027'],
+    ['P0001', 'PULSAR', 'Pulsar/Dinesh', 'pulsar,dinesh,dinesh bhaiya,pulsar bike', 10000, 0, '', 'Pulsar Bike / Dinesh bhaiya · −₹40k cash Dec 31'],
+    ['P0011', 'MUKKU', 'Mukku', 'mukku', 10000, 0, 'OVERDUE', 'Alert · Principal ₹10,000 as of 01 Jan 2027'],
+    ['P0013', 'RAHUL', 'Rahul', 'rahul', 8000, 2000, '', '₹2,000 interest pending'],
+    ['P0026', 'SCOOTY', 'Scooty', 'scooty,scooter', 6000, 0, '', 'New debtor; funded from UCO Bank (Mandideep)'],
+    ['P0014', 'MONU', 'Monu bhaiya', 'monu', 5000, 0, '', 'Principal ₹5,000 as of 01 Jan 2027'],
+    ['P0015', 'ANUBHAV', 'Anubhav', 'anubhav', 2000, 0, '', '−₹2k into UCO Bank Dec 27']
   ];
   const creditors = [
-    ['P0017', 'VISHAL', 'Vishal bhaiya', 'vishal', 160000],
-    ['P0016', 'BITTU', 'Bittu', 'bittu', 90000],
-    ['P0019', 'PAPA', 'Papa', 'papa,baba,dad', 40000],
-    ['P0018', 'CHITRANSH', 'Chitransh', 'chitransh', 20000],
-    ['P0025', 'KARM', 'Karm Enterprises', 'karm,karm enterprises', 2000]
+    ['P0017', 'VISHAL', 'Vishal bhaiya', 'vishal', 160000, '+₹5k creditor adjustment; was ₹1,55,000'],
+    ['P0016', 'BITTU', 'Bittu', 'bittu', 90000, '3%/mo = ₹2,700/mo — Due 2 Jan 2027'],
+    ['P0019', 'PAPA', 'Papa', 'papa,baba,dad', 40000, 'Papa (Baba) · −₹10k via Shibu bhaiya; after +₹25k Dec 31'],
+    ['P0018', 'CHITRANSH', 'Chitransh', 'chitransh', 20000, 'Payable ₹20,000 as of 01 Jan 2027'],
+    ['P0025', 'KARM', 'Karm Enterprises', 'karm,karm enterprises', 2000, 'Added Dec 31 +₹2k creditor']
   ];
   const settled = [
-    ['P0020', 'SOURABH', 'Sourabh rathor', 'sourabh'],
-    ['P0021', 'AMANB', 'Aman bhaiya', 'aman bhaiya,aman baba'],
-    ['P0022', 'HARSHIT', 'Harshit sahu', 'harshit'],
-    ['P0023', 'MAA', 'Maa', 'maa,mom'],
-    ['P0024', 'SONTU', 'Sontu Jain', 'sontu']
+    ['P0020', 'SOURABH', 'Sourabh rathor', 'sourabh', 'Both', 'Moved to Debtor & settled −₹5k cash Dec 29 (₹0 balance)'],
+    ['P0021', 'AMANB', 'Aman bhaiya', 'aman bhaiya,aman baba', 'Both', 'Aman baba · Settled at ₹0 with history retained'],
+    ['P0022', 'HARSHIT', 'Harshit sahu', 'harshit', 'Both', 'Transferred −₹9k to Arpit Dec 29; settled at ₹0'],
+    ['P0023', 'MAA', 'Maa', 'maa,mom', 'Both', 'Settled/removed at ₹0 with history retained'],
+    ['P0024', 'SONTU', 'Sontu Jain', 'sontu', 'Both', 'Settled at ₹0 with history retained'],
+    ['P0027', 'CC', 'Credit Card', 'settled credit card', 'Creditor', 'Settled −₹30k cash Dec 28 (₹0 balance; distinct from off-ledger Bittu 2 Credit Card ₹41,000)']
   ];
 
   const pmRows = [];
-  debtors.forEach(d => pmRows.push([d[0], d[1], d[2], d[3], '', 'Debtor', d[4], 0, d[5], 0, 'Active', d[6], '2027-01-01', '']));
-  creditors.forEach(c => pmRows.push([c[0], c[1], c[2], c[3], '', 'Creditor', 0, c[4], 0, 0, 'Active', '', '2027-01-01', '']));
-  settled.forEach(s => pmRows.push([s[0], s[1], s[2], s[3], '', 'Both', 0, 0, 0, 0, 'Settled', '', '', 'Settled at ₹0 with history']));
+  debtors.forEach(d => pmRows.push([d[0], d[1], d[2], d[3], '', 'Debtor', d[4], 0, d[5], 0, 'Active', d[6], '2027-01-01', d[7]]));
+  creditors.forEach(c => pmRows.push([c[0], c[1], c[2], c[3], '', 'Creditor', 0, c[4], 0, 0, 'Active', '', '2027-01-01', c[5]]));
+  settled.forEach(s => pmRows.push([s[0], s[1], s[2], s[3], '', s[4], 0, 0, 0, 0, 'Settled', '', '', s[5]]));
   ss.getSheetByName('Party_Master').getRange(2, 1, pmRows.length, 14).setValues(pmRows);
 
   // Balanced Opening Voucher dated 2027-01-01
@@ -626,13 +627,13 @@ function setupLedger() {
     lineNo++;
     jRows.push(['J-' + String(lineNo).padStart(6, '0'), vId, '2027-01-01', '00:00:00', lineNo, acct, name, pCode, dr, cr, prin, intr, 0, '', '', rem, 'POSTED', 'NO', '', 'OPENING-2027-01-01']);
   };
-  debtors.forEach(d => pushJ('DEBTOR_PRIN', d[2] + ' — Principal', d[0], d[4], 0, d[4], 0, 'Opening principal (01 Jan 2027)'));
-  debtors.forEach(d => { if (d[5] > 0) pushJ('INT_REC', d[2] + ' — Pending Interest', d[0], d[5], 0, 0, d[5], 'Opening pending interest'); });
-  pushJ('INT_REC', 'Tracked Pending Interest (Aggregate)', '', 15000, 0, 0, 15000, 'Carried in aggregate to match ₹17,000 tracked interest');
-  pushJ('CASH', 'Cash in Hand', '', 102500, 0, 0, 0, 'Opening cash');
-  pushJ('AXIS', 'Axis Bank', '', 0, 0, 0, 0, 'Opening Axis');
-  pushJ('UCO', 'UCO Bank', '', 1200, 0, 0, 0, 'Opening UCO');
-  creditors.forEach(c => pushJ('CREDITOR_PRIN', c[2] + ' — Payable', c[0], 0, c[4], c[4], 0, 'Opening payable (01 Jan 2027)'));
+  debtors.forEach(d => pushJ('DEBTOR_PRIN', d[2] + ' — Principal', d[0], d[4], 0, d[4], 0, 'Opening 01 Jan 2027 · ' + d[7]));
+  debtors.forEach(d => { if (d[5] > 0) pushJ('INT_REC', d[2] + ' — Pending Interest', d[0], d[5], 0, 0, d[5], 'Opening pending interest (₹2,000 pending on Rahul)'); });
+  pushJ('INT_REC', 'Tracked Pending Interest (Aggregate)', '', 15000, 0, 0, 15000, 'Includes Billu (+₹3k cash int.) & Amit chacha (+₹1k cash int.) history; carried in aggregate to match ₹17,000');
+  pushJ('CASH', 'Cash in Hand', '', 102500, 0, 0, 0, 'Includes +₹10k Arpit repayment; reflects cash override');
+  pushJ('AXIS', 'Axis Bank', '', 0, 0, 0, 0, 'Direct override; was ₹300');
+  pushJ('UCO', 'UCO Bank', '', 1200, 0, 0, 0, 'UCO Bank (Mandideep); −₹6k for Scooty');
+  creditors.forEach(c => pushJ('CREDITOR_PRIN', c[2] + ' — Payable', c[0], 0, c[4], c[4], 0, 'Opening 01 Jan 2027 · ' + c[5]));
   pushJ('OBE_EXCL', 'Opening Balance Equity (Excl. Interest)', '', 0, 141400, 0, 0, 'Balanced opening net excl. interest');
   pushJ('OBE_INT', 'Opening Balance Equity (Tracked Interest)', '', 0, 17000, 0, 17000, 'Balanced opening tracked interest');
   ss.getSheetByName('Journal').getRange(2, 1, jRows.length, 20).setValues(jRows);

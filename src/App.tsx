@@ -22,6 +22,7 @@ import { auth } from './services/firebase';
 import {
   clearCloudCache,
   fetchCloudWorkspaceMeta,
+  isStarterUntouchedState,
   pullLedgerFromCloud,
   pushLedgerToCloud,
 } from './services/cloudSync';
@@ -79,6 +80,16 @@ function loadInitialState(): LedgerState {
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (isValidLedgerState(parsed)) {
+        const isUnmodifiedStarter =
+          isStarterUntouchedState(parsed) &&
+          parsed.auditLog.length === 1 &&
+          parsed.auditLog[0]?.action === 'SETUP_OPENING_BALANCE' &&
+          parsed.promptLog.length === 0 &&
+          parsed.futureMemos.every((m) => m.status === 'MEMO_ONLY') &&
+          !parsed.parties.some((p) => Boolean(p.phone));
+        if (isUnmodifiedStarter) {
+          return createInitialLedgerState();
+        }
         return parsed;
       }
     }
@@ -376,7 +387,7 @@ function WorkspaceShell() {
           ? ` · Cash after: ${formatINR(alert.cashAfterPayment)}`
           : '';
         new Notification(`${alert.partyName}: ${formatINR(alert.amount)} (${timing})`, {
-          body: `Due ${alert.dueDate}${cashLine}. Open Neel to review before posting.`,
+          body: `Due ${alert.dueDate}${cashLine}. Open ṚTA by KARM to review before posting.`,
           tag: alert.id,
         });
         nextNotified[alert.id] = todayIso;
@@ -499,7 +510,16 @@ function WorkspaceShell() {
     }
   };
 
-  const themeLabel = themeMode === 'dark' ? 'Dark' : themeMode === 'light' ? 'Light' : 'System';
+  const themeLabel =
+    themeMode === 'dark'
+      ? 'Night'
+      : themeMode === 'light'
+        ? 'Day'
+        : themeMode === 'classic'
+          ? 'Classic'
+          : 'System';
+  const themeIcon: MarkName =
+    themeMode === 'dark' ? 'moon' : themeMode === 'light' ? 'sun' : themeMode === 'classic' ? 'classic' : 'theme';
 
   return (
     <div className={`min-h-dvh bg-signal-base text-signal-ink md:pl-[236px] print:pl-0 ${privacyMode ? 'rta-privacy-active' : ''}`}>
@@ -508,7 +528,7 @@ function WorkspaceShell() {
       <aside id="workspace-nav" className={`${menuOpen ? 'flex' : 'hidden'} fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-130px)] flex-col overflow-y-auto border-y border-signal-line bg-signal-sidebar/95 backdrop-blur-md px-4 pb-5 md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:max-h-none md:w-[236px] md:border-y-0 md:border-r md:pt-5 print:hidden`}>
         <button type="button" onClick={() => navigate('overview')} className="mb-7 hidden min-h-11 items-center gap-3 px-1 text-left md:flex cursor-pointer">
           <span className="grid size-10 shrink-0 place-items-center rounded-2xl border border-signal-accent/45 bg-signal-raised text-signal-accent"><Mark name="brand" className="size-[22px]" /></span>
-          <span><span className="block font-display text-[1.42rem] font-bold leading-none tracking-tight">{copy.brandName} <span className="font-body text-sm font-medium text-signal-muted">{lang === 'hi' ? 'Neel' : 'नील'}</span></span><span className="mt-1 block whitespace-nowrap text-xs leading-5 text-signal-muted">{copy.brandSubtitle}</span></span>
+          <span><span className="block font-display text-[1.42rem] font-bold leading-none tracking-tight">{copy.brandName} <span className="font-body text-sm font-medium text-signal-muted">{lang === 'hi' ? 'ṚTA' : 'ऋत'}</span></span><span className="mt-1 block whitespace-nowrap text-xs leading-5 text-signal-muted">{copy.brandSubtitle}</span></span>
         </button>
 
         <nav aria-label="Workspace navigation" className="space-y-5">
@@ -564,7 +584,7 @@ function WorkspaceShell() {
 
         <div className="mt-auto space-y-2.5 pt-6">
           <button type="button" onClick={cycleThemeMode} className={`${subtleButton} w-full justify-between`}>
-            <span>Theme</span>
+            <span className="inline-flex items-center gap-2"><Mark name={themeIcon} className="size-4 text-signal-muted" />Theme</span>
             <span className="text-signal-accent">{themeLabel}</span>
           </button>
           <PWAInstallButton compact />
@@ -697,7 +717,7 @@ function WorkspaceShell() {
                     <span className={`grid shrink-0 place-items-center border border-signal-line bg-signal-panel text-signal-accent ${activeTab === 'entry' ? 'size-9 rounded-xl' : 'size-11 rounded-2xl'}`}>
                       <Mark name={NAV_ITEMS.find(item => item.key === activeTab)?.icon ?? 'overview'} />
                     </span>
-                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <div className={activeTab === 'entry' ? 'flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5' : 'flex flex-col'}>
                       <p className={`font-semibold text-signal-muted ${activeTab === 'entry' ? 'text-xs' : 'text-sm'}`}>{copy.brandName} · {copy.workspace}</p>
                       <h1 className={`font-display leading-tight tracking-tight ${activeTab === 'entry' ? 'text-xl sm:text-2xl' : 'mt-0.5 text-[clamp(1.65rem,4vw,2.65rem)]'}`}>{activeLabel}</h1>
                     </div>

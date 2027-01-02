@@ -79,8 +79,8 @@ export function CommandCentre({
     { label: copy.overview.unreconciled, count: state.unreconciled.filter(d => d.status === 'UNRESOLVED').length, icon: 'rules', colour: 'text-signal-amber', action: openRules },
     { label: copy.overview.futureMemos, count: state.futureMemos.filter(m => m.status !== 'PROMOTED').length, icon: 'note', colour: 'text-signal-accent', action: openMemos },
   ];
-  const recent = state.vouchers.slice(-4).reverse();
   const openingOnly = state.vouchers.length > 0 && state.vouchers.every(v => v.mode === 'OPENING');
+  const recent = (openingOnly ? state.vouchers : state.vouchers.filter(v => v.mode !== 'OPENING')).slice(-4).reverse();
   const [heroPointer, setHeroPointer] = useState({ x: 0, y: 0 });
   const handleHeroPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -97,7 +97,7 @@ export function CommandCentre({
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-signal-muted"><span className="size-1.5 rotate-45 bg-signal-accent" /> {copy.overview.kicker}</p>
-          <h1 id="overview-title" className="font-display text-[clamp(2rem,5vw,3.55rem)] leading-[1.04] tracking-[-.04em]">{copy.overview.titleLead} <span className="italic text-signal-accent">{copy.overview.titleAccent}</span></h1>
+          <h1 id="overview-title" className="font-display text-[clamp(2rem,5vw,3.55rem)] leading-[1.04] tracking-[-.04em]">{copy.overview.titleLead} <span className="font-medium text-signal-accent">{copy.overview.titleAccent}</span></h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onOpenFlux && (
@@ -251,6 +251,7 @@ export function CommandCentre({
                   tone={item.count > 0 ? (item.icon === 'transfer' || item.icon === 'note' ? 'active' : 'warning') : 'idle'}
                   label={String(item.count)}
                   showLabel={false}
+                  decorative
                 />
                 <span className="font-mono text-signal-muted"><AnimatedCount value={item.count} /></span><Mark name="chevron" className="size-4 shrink-0 text-signal-muted" />
               </button>
@@ -281,7 +282,12 @@ export function CommandCentre({
             {recent.map(voucher => (
               <li key={voucher.voucherId} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                 <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-signal-raised text-signal-accent"><Mark name="note" className="size-[18px]" /></span>
-                <span className="min-w-[120px] flex-1 break-words text-signal-ink">{voucher.mode === 'OPENING' ? 'Opening balance' : voucher.userRemark || voucher.aiRemark || voucher.voucherId}<span className="mt-0.5 block text-signal-muted">{showDate(voucher.date)} · {voucher.status === 'POSTED' ? 'Posted' : 'Reversed'}</span></span>
+                <span className="min-w-[120px] flex-1 break-words text-signal-ink">
+                  {voucher.mode === 'OPENING'
+                    ? `Opening snapshot · ${b.partyBalances.filter((p) => p.principalReceivable > 0).length} debtors, ${b.partyBalances.filter((p) => p.principalPayable > 0).length} creditors, ${formatINR(b.confirmedInterestReceivable)} interest`
+                    : voucher.userRemark || voucher.aiRemark || voucher.voucherId}
+                  <span className="mt-0.5 block text-signal-muted">{showDate(voucher.date)} · {voucher.status === 'POSTED' ? 'Posted' : 'Reversed'}</span>
+                </span>
                 <span className="font-mono tabular-nums text-signal-ink">{voucher.mode === 'OPENING' ? '—' : formatINR(voucher.totalAmount)}</span>
               </li>
             ))}

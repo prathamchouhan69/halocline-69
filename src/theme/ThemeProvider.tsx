@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { trackEvent } from '../lib/analytics';
 
-export type ThemeMode = 'dark' | 'light' | 'system';
+export type ThemeMode = 'dark' | 'light' | 'classic' | 'system';
+export type ResolvedTheme = 'dark' | 'light' | 'classic';
 export type AccentId = 'neel' | 'cobalt' | 'indigo' | 'amber' | 'berry';
 export type AppLang = 'en' | 'hi';
 
@@ -11,14 +12,14 @@ export interface UserProfile {
 }
 
 export const ACCENT_OPTIONS: Array<{ id: AccentId; label: string; darkSwatch: string; lightSwatch: string }> = [
-  { id: 'neel', label: 'Neel', darkSwatch: '#5eb8ff', lightSwatch: '#0b4f8c' },
+  { id: 'neel', label: 'Indigo Sky', darkSwatch: '#5eb8ff', lightSwatch: '#0b4f8c' },
   { id: 'cobalt', label: 'Cobalt', darkSwatch: '#7aa7ff', lightSwatch: '#1b45a8' },
-  { id: 'indigo', label: 'Indigo', darkSwatch: '#b29eff', lightSwatch: '#4d36a8' },
-  { id: 'amber', label: 'Amber', darkSwatch: '#f4b457', lightSwatch: '#8a4a00' },
-  { id: 'berry', label: 'Berry', darkSwatch: '#ff84b2', lightSwatch: '#9e1c52' },
+  { id: 'indigo', label: 'Iris', darkSwatch: '#b29eff', lightSwatch: '#4d36a8' },
+  { id: 'amber', label: 'Brass', darkSwatch: '#f4b457', lightSwatch: '#8a4a00' },
+  { id: 'berry', label: 'Vermilion', darkSwatch: '#ff84b2', lightSwatch: '#9e1c52' },
 ];
 
-export const AVATAR_CHOICES = ['₹', 'न', '⚡', '✦', '◎', '△', '◇', '◈', '☾', '☼'];
+export const AVATAR_CHOICES = ['₹', 'ऋ', '⚡', '✦', '◎', '△', '◇', '◈', '☾', '☼'];
 
 const THEME_MODE_KEY = 'neel_theme_mode_v1';
 const LEGACY_THEME_MODE_KEY = 'rta_theme_mode_v2';
@@ -29,7 +30,7 @@ const LANG_KEY = 'neel_lang_v1';
 
 interface ThemeContextValue {
   themeMode: ThemeMode;
-  resolvedTheme: 'dark' | 'light';
+  resolvedTheme: ResolvedTheme;
   accent: AccentId;
   lang: AppLang;
   profile: UserProfile;
@@ -41,7 +42,7 @@ interface ThemeContextValue {
 }
 
 const DEFAULT_PROFILE: UserProfile = {
-  displayName: 'Neel Workspace',
+  displayName: 'ṚTA by KARM',
   avatarEmoji: '',
 };
 
@@ -50,7 +51,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function loadThemeMode(): ThemeMode {
   try {
     const v = localStorage.getItem(THEME_MODE_KEY) || localStorage.getItem(LEGACY_THEME_MODE_KEY);
-    if (v === 'dark' || v === 'light' || v === 'system') return v;
+    if (v === 'dark' || v === 'light' || v === 'classic' || v === 'system') return v;
     const legacy = localStorage.getItem(LEGACY_THEME_KEY);
     if (legacy === 'day') return 'light';
   } catch {
@@ -67,7 +68,7 @@ function loadAccent(): AccentId {
     }
     if (raw === 'lavender') return 'indigo';
   } catch {
-    // Default neel
+    // Default neel (Indigo Sky)
   }
   return 'neel';
 }
@@ -120,7 +121,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const resolvedTheme: 'dark' | 'light' = themeMode === 'system' ? systemTheme : themeMode;
+  const resolvedTheme: ResolvedTheme = themeMode === 'system' ? systemTheme : themeMode;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -129,10 +130,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.lang = lang;
     root.classList.toggle('dark', resolvedTheme === 'dark');
     root.classList.toggle('ledger-day', resolvedTheme === 'light');
+    root.classList.toggle('ledger-classic', resolvedTheme === 'classic');
 
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', resolvedTheme === 'light' ? '#f3f6fa' : '#060b14');
+      meta.setAttribute(
+        'content',
+        resolvedTheme === 'classic' ? '#f4efe4' : resolvedTheme === 'light' ? '#f3f6fa' : '#060b14',
+      );
     }
   }, [resolvedTheme, accent, lang]);
 
@@ -168,7 +173,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setProfile = useCallback((next: UserProfile) => {
     const cleaned: UserProfile = {
-      displayName: (next.displayName || 'Neel Workspace').trim().slice(0, 40),
+      displayName: (next.displayName || 'ṚTA by KARM').trim().slice(0, 40),
       avatarEmoji: (next.avatarEmoji || '').slice(0, 8),
     };
     setProfileState(cleaned);
@@ -180,7 +185,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const cycleThemeMode = useCallback(() => {
-    setThemeMode(themeMode === 'dark' ? 'light' : themeMode === 'light' ? 'system' : 'dark');
+    setThemeMode(
+      themeMode === 'dark'
+        ? 'light'
+        : themeMode === 'light'
+          ? 'classic'
+          : themeMode === 'classic'
+            ? 'system'
+            : 'dark',
+    );
   }, [themeMode, setThemeMode]);
 
   const value = useMemo<ThemeContextValue>(

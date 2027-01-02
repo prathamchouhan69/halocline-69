@@ -130,8 +130,8 @@ export interface CopySet {
 }
 
 const EN: CopySet = {
-  brandName: 'Neel',
-  brandSubtitle: 'Business ledger',
+  brandName: 'ṚTA',
+  brandSubtitle: 'by KARM · Business OS',
   workspace: 'Workspace',
   toolsAndSync: 'Tools & Sync',
   nav: {
@@ -204,8 +204,8 @@ const EN: CopySet = {
     off: 'Off',
   },
   flux: {
-    title: 'Flux',
-    subtitle: 'Built into Neel · reads your local ledger, never posts silently',
+    title: 'Flux · ṚTA by KARM',
+    subtitle: 'Built into ṚTA by KARM · reads your local ledger, never posts silently',
     placeholder: 'Ask about cash, overdue dues, interest, or balance…',
     ask: 'Ask',
     verifiedTag: 'Verified ledger data',
@@ -259,8 +259,8 @@ const EN: CopySet = {
 };
 
 const HI: CopySet = {
-  brandName: 'नील',
-  brandSubtitle: 'व्यापार खाता',
+  brandName: 'ऋत',
+  brandSubtitle: 'KARM द्वारा · व्यापार OS',
   workspace: 'कार्यक्षेत्र',
   toolsAndSync: 'टूल्स और सिंक',
   nav: {
@@ -333,8 +333,8 @@ const HI: CopySet = {
     off: 'बंद',
   },
   flux: {
-    title: 'फ़्लक्स',
-    subtitle: 'नील का अंतर्निर्मित सहायक · केवल आपका लोकल खाता पढ़ता है',
+    title: 'फ़्लक्स · ऋत (KARM)',
+    subtitle: 'ऋत (KARM) का अंतर्निर्मित सहायक · केवल आपका लोकल खाता पढ़ता है',
     placeholder: 'नकद, बकाया, ब्याज या संतुलन के बारे में पूछें…',
     ask: 'पूछें',
     verifiedTag: 'सत्यापित खाता डेटा',

@@ -183,15 +183,15 @@ export function BottomSheet({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/65"
+            className="absolute inset-0 bg-black/72 backdrop-blur-[2px]"
           />
           <motion.div
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 44, scale: 0.98 }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 28, scale: 0.985 }}
             animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 36, scale: 0.98, transition: { duration: 0.16, ease: 'easeIn' } }}
-            transition={reduced ? { duration: 0.15 } : SPRINGS.sheet}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.985, transition: { duration: 0.14, ease: 'easeIn' } }}
+            transition={reduced ? { duration: 0.12 } : SPRINGS.snappy}
             drag={reduced ? false : 'y'}
             dragControls={dragControls}
             dragListener={false}

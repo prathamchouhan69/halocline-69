@@ -348,7 +348,7 @@ export async function pullLedgerFromSheets(
 
   if (!journalRows.length || !voucherRows.length) {
     throw new SheetsApiError(
-      'This spreadsheet does not contain Vouchers or Journal rows yet. Push your current ledger first to initialize it.',
+      'This spreadsheet does not contain Vouchers or Journal rows yet. Push your current ledger first to initialise it.',
       400,
     );
   }

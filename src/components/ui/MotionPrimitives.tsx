@@ -32,19 +32,21 @@ export function StatusDot({
   label,
   className = '',
   showLabel = true,
+  decorative = false,
 }: {
   tone: StatusTone;
   label: string;
   className?: string;
   showLabel?: boolean;
+  decorative?: boolean;
 }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs ${className}`}>
+    <span aria-hidden={decorative || undefined} className={`inline-flex items-center gap-1.5 text-xs ${className}`}>
       <span
         aria-hidden="true"
         className={`inline-block size-2 shrink-0 rounded-full ${STATUS_DOT_COLOR[tone]}`}
       />
-      {showLabel ? <span>{label}</span> : <span className="sr-only">{label}</span>}
+      {showLabel ? <span>{label}</span> : decorative ? null : <span className="sr-only">{label}</span>}
     </span>
   );
 }
@@ -157,7 +159,7 @@ export function TiltCard({
   );
 }
 
-// Golden-angle particle field derived from Neel's emblem / orbital ring geometry.
+// Golden-angle particle field derived from ṚTA by KARM's hexagonal emblem geometry.
 const PARTICLE_POINTS = Array.from({ length: 64 }, (_, i) => {
   const angle = i * Math.PI * (3 - Math.sqrt(5));
   const ring = 26 + Math.sqrt(i / 64) * 96;
@@ -174,7 +176,7 @@ const PARTICLE_POINTS = Array.from({ length: 64 }, (_, i) => {
 });
 
 /**
- * Video 05: Gentle pointer/touch-reactive particle silhouette derived from Neel's logo mark.
+ * Video 05: Gentle pointer/touch-reactive particle silhouette derived from ṚTA by KARM's logo mark.
  * Completely STILL at rest (no idle loop). Responds only on interaction and respects reduced motion.
  */
 export function LogoParticleField({
@@ -191,12 +193,24 @@ export function LogoParticleField({
   return (
     <svg viewBox="0 0 440 280" aria-hidden="true" className="pointer-events-none h-full w-full">
       <defs>
-        <radialGradient id="neel-orb-haze">
+        <radialGradient id="rta-orb-haze">
           <stop stopColor="var(--color-signal-accent)" stopOpacity=".24" />
           <stop offset="1" stopColor="var(--color-signal-accent)" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <circle cx="218" cy="139" r="136" fill="url(#neel-orb-haze)" />
+      <circle cx="218" cy="139" r="136" fill="url(#rta-orb-haze)" />
+      {/* ṚTA by KARM hexagonal anchor frame */}
+      <path
+        d="M218 76 272 107v64l-54 31-54-31v-64l54-31Z"
+        fill="none"
+        stroke={balanced ? 'var(--color-signal-accent)' : 'var(--color-signal-amber)'}
+        strokeOpacity=".22"
+        strokeWidth="1.2"
+        style={{
+          transform: `translate(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.3).toFixed(2)}px)`,
+          transition: 'transform 280ms cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
+      />
       {/* Emblem anchor ring */}
       <circle
         cx="218"

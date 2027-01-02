@@ -44,6 +44,7 @@ export const OPENING_PARTIES: PartyRecord[] = [
   { partyCode: 'P0022', mnemonic: 'HARSHIT', canonicalName: 'Harshit sahu', aliases: ['harshit', 'harshit sahu'], phone: '', type: 'Both', status: 'Settled', alert: '', tbdInterest: false, notes: 'Transferred −₹9k to Arpit Dec 29; settled at ₹0' },
   { partyCode: 'P0023', mnemonic: 'MAA', canonicalName: 'Maa', aliases: ['maa', 'mom', 'mother'], phone: '', type: 'Both', status: 'Settled', alert: '', tbdInterest: false, notes: 'Settled/removed at ₹0 with history retained' },
   { partyCode: 'P0024', mnemonic: 'SONTU', canonicalName: 'Sontu Jain', aliases: ['sontu', 'sontu jain'], phone: '', type: 'Both', status: 'Settled', alert: '', tbdInterest: false, notes: 'Settled at ₹0 with history retained' },
+  { partyCode: 'P0027', mnemonic: 'CC', canonicalName: 'Credit Card', aliases: ['settled credit card'], phone: '', type: 'Creditor', status: 'Settled', alert: '', tbdInterest: false, notes: 'Settled −₹30k cash Dec 28 (₹0 balance; distinct from off-ledger Bittu 2 Credit Card ₹41,000)' },
 ];
 
 export const OPENING_DEBTORS: Array<{ partyCode: string; partyName: string; principal: number; confirmedInterest: number }> = [
@@ -149,12 +150,32 @@ export function createInitialLedgerState(): LedgerState {
     });
   };
 
+  const partyNoteByCode = new Map(OPENING_PARTIES.map((p) => [p.partyCode, p.notes]));
   for (const d of OPENING_DEBTORS) {
-    pushLine('DEBTOR_PRIN', `${d.partyName} — Principal Receivable`, d.partyCode, d.principal, 0, d.principal, 0, 'Opening debtor principal (01 Jan 2027)');
+    const note = partyNoteByCode.get(d.partyCode);
+    pushLine(
+      'DEBTOR_PRIN',
+      `${d.partyName} — Principal Receivable`,
+      d.partyCode,
+      d.principal,
+      0,
+      d.principal,
+      0,
+      note ? `Opening 01 Jan 2027 · ${note}` : 'Opening debtor principal (01 Jan 2027)',
+    );
   }
   for (const d of OPENING_DEBTORS) {
     if (d.confirmedInterest > 0) {
-      pushLine('INT_REC', `${d.partyName} — Pending Interest Receivable`, d.partyCode, d.confirmedInterest, 0, 0, d.confirmedInterest, 'Pending interest itemized on 01 Jan 2027 summary');
+      pushLine(
+        'INT_REC',
+        `${d.partyName} — Pending Interest Receivable`,
+        d.partyCode,
+        d.confirmedInterest,
+        0,
+        0,
+        d.confirmedInterest,
+        `Pending interest itemised on 01 Jan 2027 summary (${d.partyName})`,
+      );
     }
   }
   if (UNALLOCATED_TRACKED_INTEREST > 0) {
@@ -175,7 +196,17 @@ export function createInitialLedgerState(): LedgerState {
   pushLine('UCO', 'UCO Bank', '', OPENING_LIQUID.UCO, 0, 0, 0, 'Opening UCO Bank (Mandideep) balance (−₹6k for Scooty)');
 
   for (const c of OPENING_CREDITORS) {
-    pushLine('CREDITOR_PRIN', `${c.partyName} — Principal Payable`, c.partyCode, 0, c.principal, c.principal, 0, 'Opening creditor payable (01 Jan 2027)');
+    const note = partyNoteByCode.get(c.partyCode);
+    pushLine(
+      'CREDITOR_PRIN',
+      `${c.partyName} — Principal Payable`,
+      c.partyCode,
+      0,
+      c.principal,
+      c.principal,
+      0,
+      note ? `Opening 01 Jan 2027 · ${note}` : 'Opening creditor payable (01 Jan 2027)',
+    );
   }
 
   pushLine('OBE_EXCL', 'Opening Balance Equity (Excl. Interest)', '', 0, 141400, 0, 0, 'Balanced opening net position excl. interest (no P&L claim)');
@@ -198,7 +229,7 @@ export function createInitialLedgerState(): LedgerState {
     destination: '',
     status: 'POSTED',
     aiRemark: 'Balanced full ledger summary dated 2027-01-01 against Opening Balance Equity.',
-    userRemark: 'Pending confirmation: Amit chacha −₹10,000 mode (cash vs. bank vs. write-off). Off-ledger Bittu 2 Credit Card (₹41,000) & Bittu interest memo (₹2,700) excluded.',
+    userRemark: 'Pending confirmation: Amit chacha −₹10,000 mode (cash vs. bank vs. write-off). Off-ledger Bittu 2 Credit Card (₹41,000) & Bittu interest memo (₹2,700) excluded. Settled Credit Card (−₹30k cash Dec 28) retained at ₹0.',
     netBefore: 0,
     netAfter: 158400,
     netChange: 158400,

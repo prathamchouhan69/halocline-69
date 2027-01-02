@@ -28,7 +28,7 @@ export function OnboardingFlow({
   const [nameDraft, setNameDraft] = useState(profile.displayName);
 
   const finish = (skipped = false) => {
-    setProfile({ ...profile, displayName: nameDraft.trim() || 'Neel Workspace' });
+    setProfile({ ...profile, displayName: nameDraft.trim() || 'ṚTA by KARM' });
     try {
       localStorage.setItem(ONBOARDED_KEY, '1');
     } catch {
@@ -36,13 +36,14 @@ export function OnboardingFlow({
     }
     trackEvent(skipped ? 'onboarding_skipped' : 'onboarding_completed');
     onClose();
-    if (!skipped) toast('Workspace personalized — you are ready to roll.');
+    if (!skipped) toast('Workspace personalised — you are ready to begin.');
     setStep(0);
   };
 
   const modes: Array<{ id: ThemeMode; label: string }> = [
-    { id: 'dark', label: 'Dark' },
-    { id: 'light', label: 'Light' },
+    { id: 'dark', label: 'Night' },
+    { id: 'light', label: 'Day' },
+    { id: 'classic', label: 'Classic' },
     { id: 'system', label: 'System' },
   ];
 
@@ -50,7 +51,7 @@ export function OnboardingFlow({
     <BottomSheet
       open={open}
       onClose={() => finish(true)}
-      title={step === 0 ? 'Welcome to Neel' : step === 1 ? 'Make it yours' : 'You’re all set'}
+      title={step === 0 ? 'Welcome to ṚTA by KARM' : step === 1 ? 'Make it yours' : 'You are all set'}
       subtitle={`Step ${step + 1} of 3 · Skip anytime, guest mode ready`}
       maxWidthClass="max-w-md"
     >
@@ -147,7 +148,7 @@ export function OnboardingFlow({
 
             <div>
               <p className="text-xs font-medium text-signal-muted mb-2">Theme</p>
-              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-signal-base p-1 border border-signal-line">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-signal-base p-1 border border-signal-line sm:grid-cols-4">
                 {modes.map((m) => (
                   <button
                     key={m.id}
@@ -177,7 +178,7 @@ export function OnboardingFlow({
                   >
                     <span
                       className="size-4 rounded-full"
-                      style={{ backgroundColor: resolvedTheme === 'light' ? opt.lightSwatch : opt.darkSwatch }}
+                      style={{ backgroundColor: resolvedTheme === 'dark' ? opt.darkSwatch : opt.lightSwatch }}
                     />
                     <span>{opt.label}</span>
                   </button>

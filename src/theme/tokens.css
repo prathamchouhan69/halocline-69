@@ -1,13 +1,127 @@
-/* Semantic design tokens for Neel (नील) — strict 2D, < 1-2% green (0% across default presets). */
+/* Semantic design tokens for ṚTA by KARM — dark-first, organic-tech, < 1–2% green (0% across default presets).
+ * Written in UK English. Zero green brand surfaces, backgrounds, navigation, charts, or general success states.
+ */
 
 :root {
   --radius-control: 0.75rem;
   --radius-card: 1.25rem;
   --radius-sheet: 1.75rem;
   --space-unit: 0.25rem;
+
+  /* ── Responsive Typography Scale: Mobile (< 640px) baseline ── */
+  --type-display-size: 2rem;       /* 32px */
+  --type-display-lh: 1.06;
+  --type-display-ls: -0.038em;
+
+  --type-h1-size: 1.625rem;        /* 26px */
+  --type-h1-lh: 1.14;
+  --type-h1-ls: -0.03em;
+
+  --type-h2-size: 1.25rem;         /* 20px */
+  --type-h2-lh: 1.22;
+  --type-h2-ls: -0.02em;
+
+  --type-h3-size: 1.0625rem;       /* 17px */
+  --type-h3-lh: 1.3;
+  --type-h3-ls: -0.012em;
+
+  --type-h4-size: 0.9375rem;       /* 15px */
+  --type-h4-lh: 1.35;
+  --type-h4-ls: -0.006em;
+
+  --type-body-size: 0.9375rem;     /* 15px */
+  --type-body-lh: 1.55;
+
+  --type-body-sm-size: 0.8125rem;  /* 13px */
+  --type-body-sm-lh: 1.48;
+
+  --type-caption-size: 0.75rem;    /* 12px — never below 12px for primary copy */
+  --type-caption-lh: 1.42;
+
+  --type-label-size: 0.75rem;      /* 12px */
+  --type-label-lh: 1.3;
+  --type-label-ls: 0.04em;
+
+  --type-button-size: 0.875rem;    /* 14px */
+  --type-button-lh: 1.2;
+
+  --type-input-size: 1rem;         /* 16px prevents iOS zoom on focus */
+  --type-input-lh: 1.4;
+
+  --type-table-head-size: 0.75rem; /* 12px */
+  --type-table-cell-size: 0.8125rem;/* 13px */
+
+  --type-chart-label-size: 0.75rem;/* 12px */
+
+  --type-fin-hero-size: 1.95rem;   /* ~31px */
+  --type-fin-card-size: 1.1875rem; /* 19px */
+  --type-fin-inline-size: 0.875rem;/* 14px */
+
+  --type-timestamp-size: 0.75rem;  /* 12px */
+  --type-code-size: 0.78125rem;    /* 12.5px */
+  --type-code-lh: 1.5;
+
+  /* Flux / ṚTA Assistant Typography */
+  --type-flux-response-size: 0.9375rem;
+  --type-flux-response-lh: 1.62;
+  --type-flux-guidance-size: 0.875rem;
+  --type-flux-guidance-lh: 1.52;
+  --type-flux-meta-size: 0.75rem;
+
+  /* Icon scale tokens (16–24 px primary optical sizes) */
+  --icon-xs: 0.875rem;  /* 14px compact inline indicator only */
+  --icon-sm: 1rem;      /* 16px */
+  --icon-md: 1.125rem;  /* 18px */
+  --icon-base: 1.25rem; /* 20px default */
+  --icon-lg: 1.5rem;    /* 24px */
+  --icon-stroke: 1.6;
+  --icon-stroke-detail: 1.15;
 }
 
-/* Accent presets — Dark mode (WCAG 2.2 AA verified >= 7.8:1 for action text on accent) */
+/* ── Tablet (640px – 1023px) ── */
+@media (min-width: 640px) {
+  :root {
+    --type-display-size: 2.75rem;  /* 44px */
+    --type-display-lh: 1.04;
+    --type-h1-size: 2rem;          /* 32px */
+    --type-h2-size: 1.375rem;      /* 22px */
+    --type-h3-size: 1.125rem;      /* 18px */
+    --type-body-size: 0.9375rem;   /* 15px */
+    --type-input-size: 0.9375rem;  /* 15px */
+    --type-fin-hero-size: 2.85rem; /* ~46px */
+    --type-fin-card-size: 1.35rem; /* ~21.5px */
+  }
+}
+
+/* ── Desktop (>= 1024px) ── */
+@media (min-width: 1024px) {
+  :root {
+    --type-display-size: 3.55rem;  /* ~57px */
+    --type-display-lh: 1.02;
+    --type-h1-size: 2.5rem;        /* 40px */
+    --type-h2-size: 1.5rem;        /* 24px */
+    --type-h3-size: 1.125rem;      /* 18px */
+    --type-body-size: 0.9375rem;   /* 15px */
+    --type-table-cell-size: 0.875rem;/* 14px */
+    --type-fin-hero-size: 3.65rem; /* ~58px */
+    --type-fin-card-size: 1.55rem; /* ~25px */
+  }
+}
+
+/* Devanagari optical balancing (prevents tight matra collisions) */
+html[lang="hi"] {
+  --type-display-lh: 1.24;
+  --type-h1-lh: 1.28;
+  --type-h2-lh: 1.34;
+  --type-h3-lh: 1.4;
+  --type-body-lh: 1.68;
+  --type-body-sm-lh: 1.62;
+  --type-label-ls: 0.01em;
+  --type-display-ls: -0.01em;
+  --type-h1-ls: -0.01em;
+}
+
+/* ── Accent presets — Dark / Night mode (WCAG 2.2 AA verified >= 7.8:1 for action ink on accent) ── */
 [data-accent="neel"] {
   --color-signal-accent: #5eb8ff;
   --color-signal-accent-hover: #9cd4ff;
@@ -38,7 +152,7 @@
   --color-signal-action: #240613;
 }
 
-/* Accent presets — Light mode (WCAG 2.2 AA verified >= 6.6:1 for action text on accent) */
+/* ── Accent presets — Light / Day mode (WCAG 2.2 AA verified >= 6.6:1) ── */
 .ledger-day[data-accent="neel"],
 [data-theme="light"][data-accent="neel"] {
   --color-signal-accent: #0b4f8c;
@@ -74,16 +188,64 @@
   --color-signal-action: #fff5f9;
 }
 
-@keyframes rta-shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
+/* ── Accent presets — Classic mode (antique-modern warm ledger parchment & brass, 0% green, WCAG AA verified) ── */
+.ledger-classic[data-accent="neel"],
+[data-theme="classic"][data-accent="neel"] {
+  --color-signal-accent: #1f3d6b;
+  --color-signal-accent-hover: #162d50;
+  --color-signal-action: #faf6ee;
 }
 
-/* Diatom-lattice inspired GPU-only 2D loading skeleton */
+.ledger-classic[data-accent="cobalt"],
+[data-theme="classic"][data-accent="cobalt"] {
+  --color-signal-accent: #1d3f8f;
+  --color-signal-accent-hover: #142f6d;
+  --color-signal-action: #faf6ee;
+}
+
+.ledger-classic[data-accent="indigo"],
+[data-theme="classic"][data-accent="indigo"] {
+  --color-signal-accent: #46327a;
+  --color-signal-accent-hover: #34245d;
+  --color-signal-action: #faf6ee;
+}
+
+.ledger-classic[data-accent="amber"],
+[data-theme="classic"][data-accent="amber"] {
+  --color-signal-accent: #7a4408;
+  --color-signal-accent-hover: #5e3305;
+  --color-signal-action: #fff8ed;
+}
+
+.ledger-classic[data-accent="berry"],
+[data-theme="classic"][data-accent="berry"] {
+  --color-signal-accent: #7d1d45;
+  --color-signal-accent-hover: #601534;
+  --color-signal-action: #fff6f8;
+}
+
+/* ── Keyframes: GPU-only compositor motion (respects reduced motion) ── */
+@keyframes rta-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes rta-icon-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rta-icon-breathe {
+  0%, 100% { opacity: 0.72; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes rta-icon-flux {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.06); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* Diatom-lattice inspired GPU-only loading skeleton */
 .rta-skeleton {
   position: relative;
   overflow: hidden;
@@ -104,8 +266,79 @@
   animation: rta-shimmer 1.35s ease-in-out infinite;
 }
 
+/* Semantic Icon States (used by KarmIcon / IconState) */
+.rta-icon-loading {
+  animation: rta-icon-spin 1.1s linear infinite;
+}
+
+.rta-icon-flux-thinking {
+  animation: rta-icon-flux 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.rta-icon-flux-responding {
+  animation: rta-icon-breathe 1.6s ease-in-out infinite;
+}
+
+/* Semantic Flux Typography utility classes */
+.flux-response {
+  font-family: var(--font-body);
+  font-size: var(--type-flux-response-size);
+  line-height: var(--type-flux-response-lh);
+  color: var(--color-signal-ink);
+}
+
+.flux-guidance {
+  font-family: var(--font-body);
+  font-size: var(--type-flux-guidance-size);
+  line-height: var(--type-flux-guidance-lh);
+  color: var(--color-signal-muted);
+}
+
+.flux-question {
+  font-family: var(--font-display);
+  font-size: var(--type-h4-size);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: var(--type-h4-ls);
+  color: var(--color-signal-ink);
+}
+
+.flux-meta {
+  font-family: var(--font-mono);
+  font-size: var(--type-flux-meta-size);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: var(--color-signal-muted);
+}
+
+.flux-log {
+  font-family: var(--font-mono);
+  font-size: var(--type-code-size);
+  line-height: var(--type-code-lh);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero" 1, "tnum" 1;
+}
+
+.rta-type-display {
+  font-family: var(--font-display);
+  font-size: var(--type-display-size);
+  line-height: var(--type-display-lh);
+  letter-spacing: var(--type-display-ls);
+  font-optical-sizing: auto;
+}
+
+.rta-type-financial {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  letter-spacing: -0.03em;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rta-skeleton::after {
-    animation: none;
+  .rta-skeleton::after,
+  .rta-icon-loading,
+  .rta-icon-flux-thinking,
+  .rta-icon-flux-responding {
+    animation: none !important;
   }
 }

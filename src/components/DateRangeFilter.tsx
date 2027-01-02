@@ -71,7 +71,7 @@ export function DateRangeFilter({
               type="date"
               value={range.from}
               onChange={(e) => onChange({ ...range, from: e.target.value })}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-[#0f5132] focus:outline-none"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-signal-accent focus:outline-none"
             />
           </div>
           <div className="flex items-center gap-1.5">
@@ -83,7 +83,7 @@ export function DateRangeFilter({
               type="date"
               value={range.to}
               onChange={(e) => onChange({ ...range, to: e.target.value })}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-[#0f5132] focus:outline-none"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-signal-accent focus:outline-none"
             />
           </div>
           {hasFilter && (

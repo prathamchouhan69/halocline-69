@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Printer, RotateCcw, Sheet } from './Mark';
+import { Download, Mark, Printer, RotateCcw, Sheet } from './Mark';
 import {
   computeBalances,
   DateRange,
@@ -14,6 +14,7 @@ import { buildMonthlyInterestAccrualBreakdown } from '../ledger/upgrades';
 import { LedgerState } from '../ledger/types';
 import { DateRangeFilter } from './DateRangeFilter';
 import { AnimatedCount, AnimatedINR } from './ui';
+import { TiltCard } from './ui/MotionPrimitives';
 
 interface DashboardViewProps {
   state: LedgerState;
@@ -199,10 +200,10 @@ export function DashboardView({
     note: string;
     accent?: string;
   }> = [
-    { label: 'Net Incl. Confirmed Int.', value: formatINR(b.netInclConfirmedInterest), numeric: b.netInclConfirmedInterest, kind: 'currency', note: 'Confirmed · Journal derived', accent: 'text-[#0f5132]' },
+    { label: 'Net Incl. Confirmed Int.', value: formatINR(b.netInclConfirmedInterest), numeric: b.netInclConfirmedInterest, kind: 'currency', note: 'Confirmed · Journal derived', accent: 'text-signal-accent' },
     { label: 'Net Excl. Interest', value: formatINR(b.netExclInterest), numeric: b.netExclInterest, kind: 'currency', note: 'Confirmed · Assets minus liabilities' },
     { label: 'Debtors Principal', value: formatINR(b.debtorsPrincipal), numeric: b.debtorsPrincipal, kind: 'currency', note: `${b.partyBalances.filter((p) => p.principalReceivable > 0).length} active debtors` },
-    { label: 'Creditors Principal', value: formatINR(b.creditorsPrincipal), numeric: b.creditorsPrincipal, kind: 'currency', note: `${b.partyBalances.filter((p) => p.principalPayable > 0).length} active creditors`, accent: 'text-red-700' },
+    { label: 'Creditors Principal', value: formatINR(b.creditorsPrincipal), numeric: b.creditorsPrincipal, kind: 'currency', note: `${b.partyBalances.filter((p) => p.principalPayable > 0).length} active creditors`, accent: 'text-signal-rose' },
     { label: 'Total Liquid', value: formatINR(b.totalLiquid), numeric: b.totalLiquid, kind: 'currency', note: 'Cash + Axis + UCO' },
     { label: 'Cash', value: formatINR(b.cash), numeric: b.cash, kind: 'currency', note: `Limit ${formatINR(state.controls.cashLimit)}` },
     { label: 'Axis Bank', value: formatINR(b.axis), numeric: b.axis, kind: 'currency', note: `Limit ${formatINR(state.controls.axisLimit)}` },
@@ -212,7 +213,7 @@ export function DashboardView({
       label: 'TBD Interest',
       value: b.tbdInterestParties.length > 0 ? '₹0' : 'Resolved',
       note: b.tbdInterestParties.length > 0 ? `${b.tbdInterestParties.join(', ')} unresolved` : 'All pending interest confirmed',
-      accent: b.tbdInterestParties.length === 0 ? 'text-[#0f5132]' : 'text-amber-700',
+      accent: b.tbdInterestParties.length === 0 ? 'text-signal-accent' : 'text-signal-amber',
     },
     { label: 'Pending Transfers', value: String(pendingCount), numeric: pendingCount, kind: 'count', note: 'Zero balance effect' },
     { label: 'Unreconciled Count', value: String(unresolvedCount), numeric: unresolvedCount, kind: 'count', note: `${resolvedCount} resolved` },
@@ -228,7 +229,7 @@ export function DashboardView({
       label: 'Journal Balance Check',
       value: b.isBalanced ? 'Balanced' : 'Mismatch',
       note: `DR ${formatINR(b.totalJournalDebit)}`,
-      accent: b.isBalanced ? undefined : 'text-red-700',
+      accent: b.isBalanced ? 'text-signal-accent' : 'text-signal-rose',
     },
   ];
 
@@ -247,7 +248,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={onOpenSheetsSync}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#0f5132] text-xs font-semibold text-white hover:bg-[#0c4128] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-signal-accent text-xs font-semibold text-signal-action hover:bg-signal-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sheet className="w-3.5 h-3.5" />
               {linkedSheetTitle ? `Sync: ${linkedSheetTitle.slice(0, 18)}` : 'Sheets Sync'}
@@ -288,28 +289,41 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* KPI grid */}
+      {/* KPI grid — Framer Motion staggered entrance & calm 3D hover tilt */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-        {kpis.map((k) => (
-          <div key={k.label} className="bg-white border border-slate-200 rounded-xl p-4">
+        {kpis.map((k, idx) => (
+          <TiltCard
+            key={k.label}
+            immediate={idx < 5}
+            delay={Math.min(idx * 0.025, 0.28)}
+            maxTilt={5}
+            className="bg-white border border-slate-200 rounded-xl p-4"
+          >
             <div className="text-xs text-slate-500">{k.label}</div>
-            <div className={`text-lg font-semibold font-mono tabular-nums mt-1 ${k.accent || 'text-slate-900'}`}>
+            <div className={`rta-type-financial text-lg font-semibold mt-1 flex items-center gap-1.5 ${k.accent || 'text-slate-900'}`}>
+              {k.label === 'Journal Balance Check' && (
+                <Mark
+                  name={b.isBalanced ? 'success' : 'error'}
+                  state={b.isBalanced ? 'success' : 'error'}
+                  className="size-4 shrink-0"
+                />
+              )}
               {k.kind === 'currency' && k.numeric !== undefined ? (
                 <AnimatedINR value={k.numeric} />
               ) : k.kind === 'count' && k.numeric !== undefined ? (
                 <AnimatedCount value={k.numeric} />
               ) : (
-                k.value
+                <span>{k.value}</span>
               )}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">{k.note}</div>
-          </div>
+            <div className="text-xs text-slate-400 mt-1">{k.note}</div>
+          </TiltCard>
         ))}
       </div>
 
       {/* Charts row 1 */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <section className="bg-white border border-slate-200 rounded-xl p-5">
+        <TiltCard as="section" delay={0.04} maxTilt={2.2} className="bg-white border border-slate-200 rounded-xl p-5">
           <h3 className="text-sm font-semibold text-slate-900">Live Daily Net Trend</h3>
           <p className="text-xs text-slate-500 mt-0.5 mb-3">
             {trendPoints.length === 1
@@ -335,7 +349,7 @@ export function DashboardView({
                   <title>{`${pt.date}: ${formatINR(pt.value)} (${pt.vouchers} vouchers)`}</title>
                   <circle cx={x} cy={y} r={trendPoints.length === 1 ? '5' : '3.5'} fill="var(--color-signal-accent)" />
                   {trendPoints.length === 1 && (
-                    <text x={x} y={y - 12} textAnchor="middle" fontSize="11.5" fontFamily="DM Mono, monospace" fill="var(--color-signal-ink)">
+                    <text x={x} y={y - 12} textAnchor="middle" fontSize="11.5" fontFamily="var(--font-mono)" fill="var(--color-signal-ink)">
                       {formatINR(pt.value)}
                     </text>
                   )}
@@ -348,9 +362,9 @@ export function DashboardView({
               );
             })}
           </svg>
-        </section>
+        </TiltCard>
 
-        <section className="bg-white border border-slate-200 rounded-xl p-5">
+        <TiltCard as="section" delay={0.08} maxTilt={2.2} className="bg-white border border-slate-200 rounded-xl p-5">
           <h3 className="text-sm font-semibold text-slate-900">Assets vs Liabilities</h3>
           <p className="text-xs text-slate-500 mt-0.5 mb-4">Active confirmed ledger balances</p>
           <div className="space-y-4">
@@ -382,9 +396,9 @@ export function DashboardView({
               </div>
             </div>
           </div>
-        </section>
+        </TiltCard>
 
-        <section className="bg-white border border-slate-200 rounded-xl p-5">
+        <TiltCard as="section" delay={0.12} maxTilt={2.2} className="bg-white border border-slate-200 rounded-xl p-5">
           <h3 className="text-sm font-semibold text-slate-900">Liquid Split</h3>
           <p className="text-xs text-slate-500 mt-0.5 mb-3">
             {hasNegativeLiquid ? 'Positive accounts shown in ring; overdraft in liabilities' : 'Positive liquid balances distribution'}
@@ -422,12 +436,12 @@ export function DashboardView({
               ))}
             </div>
           </div>
-        </section>
+        </TiltCard>
       </div>
 
       {/* Charts row 2: Waterfall Net Change & Interest Status Donut */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5">
+        <TiltCard as="section" delay={0.06} maxTilt={1.8} className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Waterfall Net Change</h3>
@@ -435,7 +449,7 @@ export function DashboardView({
                 Live bridge from Opening Balance Equity to current net position incl. confirmed interest
               </p>
             </div>
-            <span className="text-xs font-mono tabular-nums font-semibold text-[#0f5132]">
+            <span className="rta-type-financial text-xs font-semibold text-signal-accent">
               {formatINR(b.netInclConfirmedInterest)}
             </span>
           </div>
@@ -520,9 +534,9 @@ export function DashboardView({
               })}
             </svg>
           </div>
-        </section>
+        </TiltCard>
 
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
+        <TiltCard as="section" delay={0.1} maxTilt={2.2} className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Interest Status Breakdown</h3>
             <p className="text-xs text-slate-500 mt-0.5 mb-4">
@@ -576,7 +590,7 @@ export function DashboardView({
           <p className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100">
             Unknown TBD interest is never estimated or added to chart totals until explicitly confirmed via Draft Preview.
           </p>
-        </section>
+        </TiltCard>
       </div>
 
       {/* Monthly P&L Summary */}
@@ -604,7 +618,7 @@ export function DashboardView({
               {monthlyPnL.map((row) => (
                 <tr key={row.month}>
                   <td className="py-2.5 px-3 font-medium text-slate-900 whitespace-nowrap">{row.label}</td>
-                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-signal-cyan whitespace-nowrap">
                     {formatINR(row.interestIncome)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono tabular-nums text-red-700 whitespace-nowrap">
@@ -616,7 +630,7 @@ export function DashboardView({
                   <td
                     className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
                       row.netOperatingResult > 0
-                        ? 'text-emerald-700'
+                        ? 'text-signal-cyan'
                         : row.netOperatingResult < 0
                           ? 'text-red-700'
                           : 'text-slate-900'
@@ -684,31 +698,31 @@ export function DashboardView({
 
             {/* Summary KPIs */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              <TiltCard delay={0.02} maxTilt={3.5} className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <div className="text-xs text-slate-500">Debtor Int. Owed to You</div>
-                <div className="text-lg font-mono tabular-nums font-semibold text-emerald-700 mt-1">
+                <div className="rta-type-financial text-lg font-semibold text-signal-cyan mt-1">
                   {formatINR(interestAccrual.totalDebtorInterestOwed)}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-xs text-slate-500 mt-0.5">
                   {interestAccrual.debtorWithInterestCount} confirmed
                   {interestAccrual.tbdParties.length > 0 ? ` · ${interestAccrual.tbdParties.join(', ')} TBD` : ''}
                 </div>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              </TiltCard>
+              <TiltCard delay={0.05} maxTilt={3.5} className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <div className="text-xs text-slate-500">Creditor Int. You Owe</div>
-                <div className="text-lg font-mono tabular-nums font-semibold text-red-700 mt-1">
+                <div className="rta-type-financial text-lg font-semibold text-red-700 mt-1">
                   {formatINR(interestAccrual.totalCreditorInterestOwed)}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-xs text-slate-500 mt-0.5">
                   {interestAccrual.creditorWithInterestCount} posted on-ledger
                 </div>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              </TiltCard>
+              <TiltCard delay={0.08} maxTilt={3.5} className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <div className="text-xs text-slate-500">Net Cumulative Interest</div>
                 <div
-                  className={`text-lg font-mono tabular-nums font-semibold mt-1 ${
+                  className={`rta-type-financial text-lg font-semibold mt-1 ${
                     interestAccrual.netCumulativeInterest > 0
-                      ? 'text-emerald-700'
+                      ? 'text-signal-cyan'
                       : interestAccrual.netCumulativeInterest < 0
                         ? 'text-red-700'
                         : 'text-slate-900'
@@ -716,16 +730,16 @@ export function DashboardView({
                 >
                   {formatINR(interestAccrual.netCumulativeInterest)}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-xs text-slate-500 mt-0.5">
                   INT_REC minus INT_PAY
                 </div>
-              </div>
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
+              </TiltCard>
+              <TiltCard delay={0.11} maxTilt={3.5} className="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
                 <div className="text-xs text-amber-800">Off-Ledger Run-Rate / Memos</div>
-                <div className="text-lg font-mono tabular-nums font-semibold text-amber-800 mt-1">
+                <div className="rta-type-financial text-lg font-semibold text-amber-800 mt-1">
                   {formatINR(interestAccrual.offLedgerMemoTotal)}
                 </div>
-                <div className="text-[11px] text-amber-700 mt-0.5">
+                <div className="text-xs text-amber-700 mt-0.5">
                   {interestAccrual.monthlyRunRatePayable > 0 && interestAccrual.monthlyRunRateReceivable > 0
                     ? `${formatINR(interestAccrual.monthlyRunRateReceivable)}/mo rec. · ${formatINR(interestAccrual.monthlyRunRatePayable)}/mo pay.`
                     : interestAccrual.monthlyRunRatePayable > 0
@@ -733,7 +747,7 @@ export function DashboardView({
                       : `${formatINR(interestAccrual.monthlyRunRateReceivable)}/mo rec.`}
                   {' · off-ledger'}
                 </div>
-              </div>
+              </TiltCard>
             </div>
 
             {/* Proportional debtor vs creditor split bar */}
@@ -817,7 +831,7 @@ export function DashboardView({
                             <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                               {row.interestRateMonthly != null ? `${row.interestRateMonthly}% (${formatINR(row.monthlyRunRate)})` : '—'}
                             </td>
-                            <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${row.cumulativeInterestReceivable > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>
+                            <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${row.cumulativeInterestReceivable > 0 ? 'text-signal-cyan font-semibold' : 'text-slate-500'}`}>
                               {row.cumulativeInterestReceivable > 0 ? formatINR(row.cumulativeInterestReceivable) : '—'}
                             </td>
                             <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${row.cumulativeInterestPayable > 0 ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>
@@ -841,7 +855,7 @@ export function DashboardView({
                       <tfoot>
                         <tr className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-900">
                           <td className="py-2.5 px-3" colSpan={4}>Total Confirmed On-Ledger</td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700">
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-signal-cyan">
                             {formatINR(interestAccrual.totalDebtorInterestOwed)}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums text-red-700">
@@ -881,7 +895,7 @@ export function DashboardView({
                             <span className="ml-1.5 text-amber-700 font-normal">· Upcoming</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-signal-cyan whitespace-nowrap">
                           {row.debtorAccrued > 0 ? formatINR(row.debtorAccrued) : '—'}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
@@ -893,7 +907,7 @@ export function DashboardView({
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                           {row.creditorSettled > 0 ? formatINR(row.creditorSettled) : '—'}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-emerald-700 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-signal-cyan whitespace-nowrap">
                           {formatINR(row.runningDebtorInterest)}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-red-700 whitespace-nowrap">
@@ -902,7 +916,7 @@ export function DashboardView({
                         <td
                           className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
                             row.netCumulativeInterest > 0
-                              ? 'text-emerald-700'
+                              ? 'text-signal-cyan'
                               : row.netCumulativeInterest < 0
                                 ? 'text-red-700'
                                 : 'text-slate-900'
@@ -927,7 +941,7 @@ export function DashboardView({
 
       {/* Rankings row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="bg-white border border-slate-200 rounded-xl p-5">
+        <TiltCard as="section" delay={0.04} maxTilt={2} className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 className="text-sm font-semibold text-slate-900">
               Top Debtors (Principal Receivable)
@@ -958,14 +972,14 @@ export function DashboardView({
                   <span className="font-mono tabular-nums text-slate-900"><AnimatedINR value={d.principalReceivable} /></span>
                 </div>
                 <div className="h-2 rounded bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-[#0f5132] transition-[width] duration-500 ease-out" style={{ width: `${(d.principalReceivable / maxDebtor) * 100}%` }} />
+                  <div className="h-full bg-signal-accent transition-[width] duration-500 ease-out" style={{ width: `${(d.principalReceivable / maxDebtor) * 100}%` }} />
                 </div>
               </div>
             ))}
           </div>
-        </section>
+        </TiltCard>
 
-        <section className="bg-white border border-slate-200 rounded-xl p-5">
+        <TiltCard as="section" delay={0.08} maxTilt={2} className="bg-white border border-slate-200 rounded-xl p-5">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">Creditors (Principal Payable)</h3>
           <div className="space-y-2.5">
             {creditors.map((c) => (
@@ -986,7 +1000,7 @@ export function DashboardView({
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div>
                 <div className="text-slate-500">Fresh Int. Income</div>
-                <div className="font-mono tabular-nums font-medium text-emerald-700 mt-0.5">
+                <div className="font-mono tabular-nums font-medium text-signal-cyan mt-0.5">
                   <AnimatedINR value={b.interestIncome} />
                 </div>
               </div>
@@ -1004,7 +1018,7 @@ export function DashboardView({
               </div>
             </div>
           </div>
-        </section>
+        </TiltCard>
       </div>
 
       {/* Explicit classification table */}
@@ -1023,7 +1037,7 @@ export function DashboardView({
             <tbody className="divide-y divide-slate-100">
               <tr>
                 <td className="py-2.5 font-medium text-slate-900">Confirmed</td>
-                <td className="py-2.5 text-emerald-700 font-medium">Yes</td>
+                <td className="py-2.5 text-signal-cyan font-medium">Yes</td>
                 <td className="py-2.5 text-right font-mono tabular-nums">{formatINR(b.netInclConfirmedInterest)}</td>
                 <td className="py-2.5 pl-4 text-slate-500">Derived strictly from posted Journal rows</td>
               </tr>
@@ -1031,11 +1045,11 @@ export function DashboardView({
                 <td className="py-2.5 font-medium text-slate-900">Pending Transfers (H)</td>
                 <td className="py-2.5 text-slate-600">No</td>
                 <td className="py-2.5 text-right font-mono tabular-nums">{pendingCount} open</td>
-                <td className="py-2.5 pl-4 text-slate-500">Zero balance effect until finalized</td>
+                <td className="py-2.5 pl-4 text-slate-500">Zero balance effect until finalised</td>
               </tr>
               <tr>
                 <td className="py-2.5 font-medium text-slate-900">TBD Interest</td>
-                <td className={b.tbdInterestParties.length > 0 ? 'py-2.5 text-amber-700' : 'py-2.5 text-emerald-700 font-medium'}>
+                <td className={b.tbdInterestParties.length > 0 ? 'py-2.5 text-amber-700' : 'py-2.5 text-signal-cyan font-medium'}>
                   {b.tbdInterestParties.length > 0 ? 'No (₹0 confirmed)' : 'Resolved'}
                 </td>
                 <td className="py-2.5 text-right font-mono tabular-nums">
@@ -1132,7 +1146,7 @@ export function DashboardView({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-600">
             <span>DR <strong className="text-slate-900">{formatINR(periodJournalSummary.totalDebit)}</strong></span>
             <span>CR <strong className="text-slate-900">{formatINR(periodJournalSummary.totalCredit)}</strong></span>
-            <span className={periodJournalSummary.isBalanced ? 'text-emerald-700 font-semibold' : 'text-red-700 font-semibold'}>
+            <span className={periodJournalSummary.isBalanced ? 'text-signal-cyan font-semibold' : 'text-red-700 font-semibold'}>
               {periodJournalSummary.isBalanced ? 'Balanced' : 'Mismatch'}
             </span>
           </div>
@@ -1163,7 +1177,7 @@ export function DashboardView({
                       <td className="py-2.5 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">{v.date}</td>
                       <td className="py-2.5 px-3 font-mono text-xs text-slate-700">{v.mode}</td>
                       <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">{formatINR(v.totalAmount)}</td>
-                      <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${v.netChange < 0 ? 'text-red-700' : v.netChange > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+                      <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${v.netChange < 0 ? 'text-red-700' : v.netChange > 0 ? 'text-signal-cyan' : 'text-slate-500'}`}>
                         {v.netChange === 0 ? '₹0' : formatINR(v.netChange)}
                       </td>
                       <td className="py-2.5 pl-3 text-xs text-slate-700">

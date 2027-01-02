@@ -318,7 +318,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
               setShowAdd((v) => !v);
               setFormError(null);
             }}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             New Party
@@ -365,7 +365,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                 </div>
               </div>
               <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
-                <button type="submit" className="min-h-[40px] px-4 py-2 rounded-lg bg-[#0f5132] text-white text-sm font-semibold cursor-pointer">Save Party</button>
+                <button type="submit" className="min-h-[40px] px-4 py-2 rounded-lg bg-signal-accent text-signal-action hover:bg-signal-accent-hover text-sm font-semibold cursor-pointer">Save Party</button>
                 <button type="button" onClick={() => setShowAdd(false)} className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 cursor-pointer">Cancel</button>
               </div>
               {formError && <p className="sm:col-span-2 lg:col-span-3 text-xs text-red-700 font-medium">{formError}</p>}
@@ -381,7 +381,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search party name, code, or alias..."
                 aria-label="Search parties"
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:border-[#0f5132] focus:outline-none"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:border-signal-accent focus:outline-none"
               />
             </div>
             <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
@@ -425,7 +425,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                           setTbdError(null);
                         }}
                         className={`cursor-pointer transition-colors hover:bg-slate-50 ${
-                          selectedPartyCode === p.partyCode ? 'bg-emerald-50/50' : ''
+                          selectedPartyCode === p.partyCode ? 'bg-signal-cyan/10' : ''
                         }`}
                       >
                         <td className="py-2.5 px-4">
@@ -464,6 +464,11 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                             ) : null}
                             {p.dueDay != null ? ` · Due ${p.dueDay}` : ''}
                           </div>
+                          {p.notes && (
+                            <div className="mt-0.5 max-w-[38ch] truncate text-xs text-slate-600" title={p.notes}>
+                              {p.notes}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-900">
                           <AnimatedINR value={p.principalReceivable > 0 ? p.principalReceivable : 0} />
@@ -538,7 +543,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                 </div>
 
                 {editSavedMsg && (
-                  <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                  <p className="mt-3 rounded-lg border border-signal-cyan/40 bg-signal-cyan/10 px-3 py-2 text-xs font-medium text-signal-ink">
                     {editSavedMsg}
                   </p>
                 )}
@@ -585,7 +590,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                     </div>
                     {editError && <p className="text-xs font-medium text-red-700">{editError}</p>}
                     <div className="flex items-center gap-2 pt-1">
-                      <button type="submit" className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer">
+                      <button type="submit" className="min-h-[38px] px-4 py-1.5 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover cursor-pointer">
                         Save Changes
                       </button>
                       <button type="button" onClick={() => { setEditingPartyCode(null); setEditError(null); }} className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 cursor-pointer">
@@ -645,7 +650,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                         <button
                           type="button"
                           onClick={() => setShowTbdForm(true)}
-                          className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] whitespace-nowrap shrink-0 cursor-pointer"
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           Resolve TBD Interest
                         </button>
@@ -678,7 +683,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                               name="tbd-treatment"
                               checked={tbdTreatment === 'ACCRUE_EQUITY'}
                               onChange={() => setTbdTreatment('ACCRUE_EQUITY')}
-                              className="mt-0.5 accent-[#0f5132]"
+                              className="mt-0.5 accent-signal-accent"
                             />
                             <span>Opening Equity (prior-period pending interest → DR INT_REC / CR OBE_INT)</span>
                           </label>
@@ -688,7 +693,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                               name="tbd-treatment"
                               checked={tbdTreatment === 'ACCRUE_INCOME'}
                               onChange={() => setTbdTreatment('ACCRUE_INCOME')}
-                              className="mt-0.5 accent-[#0f5132]"
+                              className="mt-0.5 accent-signal-accent"
                             />
                             <span>Fresh Interest Income (earned now → DR INT_REC / CR INT_INC)</span>
                           </label>
@@ -709,7 +714,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                         <div className="flex items-center gap-2 pt-1">
                           <button
                             type="submit"
-                            className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] inline-flex items-center gap-1.5 cursor-pointer"
+                            className="min-h-[38px] px-4 py-1.5 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             Open Draft Preview
                             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -740,13 +745,13 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                     }}
                     className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
                   >
-                    {waCopiedFor === selectedParty.partyCode ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                    {waCopiedFor === selectedParty.partyCode ? <Check className="w-3.5 h-3.5 text-signal-cyan" /> : <Copy className="w-3.5 h-3.5" />}
                     {waCopiedFor === selectedParty.partyCode ? 'Copied Summary' : 'Copy WhatsApp'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setStatementOpenFor(selectedParty.partyCode)}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     Print Statement
@@ -765,7 +770,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                           <div className="text-slate-800 mt-0.5">{l.remark}</div>
                         </div>
                         <div className="font-mono tabular-nums text-right shrink-0">
-                          {l.debit > 0 && <div className="text-emerald-700">DR {formatINR(l.debit)}</div>}
+                          {l.debit > 0 && <div className="text-signal-cyan">DR {formatINR(l.debit)}</div>}
                           {l.credit > 0 && <div className="text-red-700">CR {formatINR(l.credit)}</div>}
                         </div>
                       </div>
@@ -828,7 +833,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                   onClick={() => setPassbookAccount(acct.code)}
                   className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
                     active
-                      ? 'border-[#0f5132] bg-emerald-50/50'
+                      ? 'border-signal-accent bg-signal-cyan/10'
                       : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
                   }`}
                 >
@@ -851,7 +856,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
             />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-600">
               <span>Open <strong className="text-slate-900"><AnimatedINR value={passbook.openingBalance} /></strong></span>
-              <span>In <strong className="text-emerald-700"><AnimatedINR value={passbook.totalIn} /></strong></span>
+              <span>In <strong className="text-signal-cyan"><AnimatedINR value={passbook.totalIn} /></strong></span>
               <span>Out <strong className="text-red-700"><AnimatedINR value={passbook.totalOut} /></strong></span>
               <span>Close <strong className="text-slate-900"><AnimatedINR value={passbook.closingBalance} /></strong></span>
             </div>
@@ -880,7 +885,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                       <td className="py-2.5 pr-3 font-mono text-xs text-slate-500 whitespace-nowrap">{entry.date}</td>
                       <td className="py-2.5 px-3 font-mono text-xs text-slate-700 whitespace-nowrap">{entry.voucherId}</td>
                       <td className="py-2.5 px-3 text-xs text-slate-800">{entry.remark}</td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-emerald-700 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-signal-cyan whitespace-nowrap">
                         {entry.debit > 0 ? formatINR(entry.debit) : '—'}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-red-700 whitespace-nowrap">
@@ -935,7 +940,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                       <td className="py-2.5 px-3 font-mono text-xs text-slate-700">{v.mode}</td>
                       <td className="py-2.5 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">{v.date}</td>
                       <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">{formatINR(v.totalAmount)}</td>
-                      <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${v.netChange < 0 ? 'text-red-700' : v.netChange > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+                      <td className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${v.netChange < 0 ? 'text-red-700' : v.netChange > 0 ? 'text-signal-cyan' : 'text-slate-500'}`}>
                         {v.netChange === 0 ? '₹0' : formatINR(v.netChange)}
                       </td>
                       <td className="py-2.5 px-4 text-xs text-slate-700">
@@ -1078,14 +1083,14 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
               <button
                 type="button"
                 onClick={handleGenerateDueMemos}
-                className="min-h-[38px] rounded-lg bg-[#0f5132] px-3.5 text-xs font-semibold text-white hover:bg-[#0c4128] cursor-pointer"
+                className="min-h-[38px] rounded-lg bg-signal-accent px-3.5 text-xs font-semibold text-signal-action hover:bg-signal-accent-hover cursor-pointer"
               >
                 Generate monthly due memos
               </button>
             </div>
 
             {memoFeedback && (
-              <p role="status" className="rounded-lg border border-emerald-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800">
+              <p role="status" className="rounded-lg border border-signal-cyan/40 bg-slate-50 px-3.5 py-2 text-xs text-slate-800">
                 {memoFeedback}
               </p>
             )}
@@ -1114,7 +1119,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                           onClick={() => void handleCopyReminder(item.id, item.reminderText)}
                           className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                         >
-                          {copiedReminderId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedReminderId === item.id ? <Check className="w-3.5 h-3.5 text-signal-cyan" /> : <Copy className="w-3.5 h-3.5" />}
                           {copiedReminderId === item.id ? 'Copied' : 'Copy WA'}
                         </button>
                       </li>
@@ -1220,7 +1225,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                   </div>
                   <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     {m.status === 'PROMOTED' ? (
-                      <span className="text-xs font-mono font-semibold text-emerald-700">
+                      <span className="text-xs font-mono font-semibold text-signal-cyan">
                         Promoted · {m.promotedVoucherId}
                       </span>
                     ) : (
@@ -1229,7 +1234,7 @@ export function PartiesView({ state, onStateChange, onPromoteDraft, initialSecti
                         <button
                           type="button"
                           onClick={() => handlePromoteMemo(m)}
-                          className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
                           Promote to Draft
                           <ArrowUpRight className="w-3.5 h-3.5" />

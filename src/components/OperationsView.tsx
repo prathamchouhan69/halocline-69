@@ -133,7 +133,7 @@ export function OperationsView({
   const handleFinalize = (transferId: string, outcome: 'SUCCEEDED' | 'FAILED') => {
     const res = finalizePendingTransfer(transferId, outcome, state);
     if (!res.ok) {
-      setCloseMsg(res.error || 'Could not finalize transfer.');
+      setCloseMsg(res.error || 'Could not finalise transfer.');
       return;
     }
     onStateChange(res.state);
@@ -212,7 +212,7 @@ export function OperationsView({
             </div>
             <button
               type="submit"
-              className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0f5132] text-white text-sm font-semibold hover:bg-[#0c4128] cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 rounded-lg bg-signal-accent text-signal-action text-sm font-semibold hover:bg-signal-accent-hover cursor-pointer"
             >
               Check Daily Close
             </button>
@@ -235,7 +235,7 @@ export function OperationsView({
                       <span className="text-xs font-mono font-semibold text-slate-900">
                         {d.diffId} · {d.account}
                       </span>
-                      <span className={`ml-2 text-xs font-medium ${d.status === 'RESOLVED' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      <span className={`ml-2 text-xs font-medium ${d.status === 'RESOLVED' ? 'text-signal-cyan' : 'text-amber-700'}`}>
                         {d.status}
                       </span>
                     </div>
@@ -321,7 +321,7 @@ export function OperationsView({
                       <button
                         type="button"
                         onClick={() => handleFinalize(pt.transferId, 'SUCCEEDED')}
-                        className="px-3 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-signal-accent text-signal-action hover:bg-signal-accent-hover text-xs font-semibold cursor-pointer"
                       >
                         Mark Succeeded (Post)
                       </button>
@@ -400,7 +400,7 @@ export function OperationsView({
       <section className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <SlidersHorizontal className="w-4 h-4 text-[#0f5132]" />
+            <SlidersHorizontal className="w-4 h-4 text-signal-accent" />
             <h3 className="text-base font-semibold text-slate-900">Account Limits & Rules</h3>
           </div>
           <p className="text-xs text-slate-500 mb-4">
@@ -450,18 +450,18 @@ export function OperationsView({
                 type="checkbox"
                 checked={dailyCloseReq}
                 onChange={(e) => setDailyCloseReq(e.target.checked)}
-                className="accent-[#0f5132] size-4"
+                className="accent-signal-accent size-4"
               />
               <span>Require daily close check for Cash, Axis, and UCO</span>
             </label>
             <button
               type="submit"
-              className="min-h-[42px] px-5 py-2 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+              className="min-h-[42px] px-5 py-2 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover cursor-pointer"
             >
               Save Limits & Rule
             </button>
             {controlsMsg && (
-              <p className={`text-xs font-medium rounded-lg border p-2.5 ${controlsMsg.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+              <p className={`text-xs font-medium rounded-lg border p-2.5 ${controlsMsg.ok ? 'border-signal-cyan/40 bg-signal-cyan/10 text-signal-ink' : 'border-red-200 bg-red-50 text-red-700'}`}>
                 {controlsMsg.text}
               </p>
             )}
@@ -509,7 +509,7 @@ export function OperationsView({
             </button>
           </form>
           {categoryMsg && (
-            <p className={`mt-2.5 text-xs font-medium rounded-lg border p-2.5 ${categoryMsg.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+            <p className={`mt-2.5 text-xs font-medium rounded-lg border p-2.5 ${categoryMsg.ok ? 'border-signal-cyan/40 bg-signal-cyan/10 text-signal-ink' : 'border-red-200 bg-red-50 text-red-700'}`}>
               {categoryMsg.text}
             </p>
           )}

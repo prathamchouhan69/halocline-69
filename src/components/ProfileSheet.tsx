@@ -28,8 +28,9 @@ export function ProfileSheet({
   const totalActions = Object.values(analytics.counts).reduce((s, n) => s + (n ?? 0), 0);
 
   const modes: Array<{ id: ThemeMode; label: string }> = [
-    { id: 'dark', label: 'Dark' },
-    { id: 'light', label: 'Light' },
+    { id: 'dark', label: 'Night' },
+    { id: 'light', label: 'Day' },
+    { id: 'classic', label: 'Classic' },
     { id: 'system', label: 'System' },
   ];
 
@@ -116,7 +117,7 @@ export function ProfileSheet({
 
         <div>
           <p className="text-xs font-medium text-signal-muted mb-2">{copy.profile.themeMode}</p>
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-signal-line bg-signal-base p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-signal-line bg-signal-base p-1 sm:grid-cols-4">
             {modes.map((m) => (
               <button
                 key={m.id}
@@ -151,7 +152,7 @@ export function ProfileSheet({
               >
                 <span
                   className="size-4 rounded-full"
-                  style={{ backgroundColor: resolvedTheme === 'light' ? opt.lightSwatch : opt.darkSwatch }}
+                  style={{ backgroundColor: resolvedTheme === 'dark' ? opt.darkSwatch : opt.lightSwatch }}
                 />
                 <span>{opt.label}</span>
               </button>

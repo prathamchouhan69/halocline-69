@@ -72,7 +72,7 @@ export function SheetsSyncModal({
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [sheetInput, setSheetInput] = useState(linkedSheet?.spreadsheetId || '');
-  const [newSheetTitle, setNewSheetTitle] = useState('Neel Ledger (Master)');
+  const [newSheetTitle, setNewSheetTitle] = useState('ṚTA by KARM Ledger (Master)');
   const [confirmAction, setConfirmAction] = useState<'push' | 'pull' | 'cloud-pull' | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupValidationResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -403,7 +403,7 @@ export function SheetsSyncModal({
               type="button"
               onClick={() => void handleCloudSignIn()}
               disabled={Boolean(busy)}
-              className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-[#0f5132] text-white hover:bg-[#0c4128] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-signal-accent text-signal-action hover:bg-signal-accent-hover text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {busy === 'cloud-signin' ? 'Signing in…' : 'Sign in with Google for Cloud Sync & AI'}
             </button>
@@ -433,7 +433,7 @@ export function SheetsSyncModal({
                   type="button"
                   disabled={Boolean(busy) || cloudStatus === 'syncing'}
                   onClick={() => void handleCloudPushClick()}
-                  className="min-h-[42px] px-3 py-2 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="min-h-[42px] px-3 py-2 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <ArrowUpFromLine className="w-4 h-4" />
                   {busy === 'cloud-push' ? 'Saving…' : cloudExists ? 'Save Changes → Cloud' : 'Enable & Save to Cloud'}
@@ -464,7 +464,7 @@ export function SheetsSyncModal({
                     <button
                       type="button"
                       onClick={() => void handleCloudPullConfirmed()}
-                      className="px-3 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover cursor-pointer"
                     >
                       Confirm Load
                     </button>
@@ -484,7 +484,7 @@ export function SheetsSyncModal({
         ) : !token ? (
           <div className="space-y-3">
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700">
-              Authorize spreadsheet access to push or pull a live Google Sheet. Access tokens stay strictly in memory.
+              Authorise spreadsheet access to push or pull a live Google Sheet. Access tokens stay strictly in memory.
             </div>
             <button
               type="button"
@@ -498,7 +498,7 @@ export function SheetsSyncModal({
                 <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
                 <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
               </svg>
-              <span>{busy === 'signin' ? 'Authorizing Sheets...' : 'Authorize Google Sheets'}</span>
+              <span>{busy === 'signin' ? 'Authorising Sheets...' : 'Authorise Google Sheets'}</span>
             </button>
           </div>
         ) : (
@@ -516,10 +516,10 @@ export function SheetsSyncModal({
             </div>
 
             {linkedSheet && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+              <div className="rounded-xl border border-signal-cyan/40 bg-signal-cyan/10 p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs font-medium text-emerald-800">Linked Spreadsheet</div>
+                    <div className="text-xs font-medium text-signal-cyan">Linked Spreadsheet</div>
                     <div className="text-sm font-semibold text-slate-900 mt-0.5">{linkedSheet.title}</div>
                     <div className="text-[11px] font-mono text-slate-500 mt-0.5 break-all">
                       {linkedSheet.spreadsheetId}
@@ -530,7 +530,7 @@ export function SheetsSyncModal({
                     href={linkedSheet.spreadsheetUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#0f5132] hover:underline shrink-0"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-signal-cyan hover:underline shrink-0"
                   >
                     Open
                     <ExternalLink className="w-3 h-3" />
@@ -542,7 +542,7 @@ export function SheetsSyncModal({
                     type="button"
                     disabled={Boolean(busy)}
                     onClick={() => setConfirmAction('push')}
-                    className="min-h-[42px] px-4 py-2 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="min-h-[42px] px-4 py-2 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <ArrowUpFromLine className="w-4 h-4" />
                     {busy === 'push' ? 'Pushing...' : 'Push Local → Sheet'}
@@ -584,7 +584,7 @@ export function SheetsSyncModal({
                   <button
                     type="button"
                     onClick={() => void (confirmAction === 'push' ? executeConfirmedPush() : executeConfirmedPull())}
-                    className="px-4 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                    className="px-4 py-1.5 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover cursor-pointer"
                   >
                     {confirmAction === 'push' ? 'Confirm Push' : 'Confirm Pull'}
                   </button>
@@ -595,7 +595,7 @@ export function SheetsSyncModal({
             {/* Create new spreadsheet */}
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <label htmlFor="new-sheet-title" className="block text-xs font-semibold text-slate-700">
-                Create a new Neel Google Sheet
+                Create a new ṚTA by KARM Google Sheet
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -603,7 +603,7 @@ export function SheetsSyncModal({
                   value={newSheetTitle}
                   onChange={(e) => setNewSheetTitle(e.target.value)}
                   className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  placeholder="Neel Ledger (Master)"
+                  placeholder="ṚTA by KARM Ledger (Master)"
                 />
                 <button
                   type="button"
@@ -694,7 +694,7 @@ export function SheetsSyncModal({
                 <button
                   type="button"
                   onClick={executeConfirmedRestore}
-                  className="px-4 py-1.5 rounded-lg bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0c4128] cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-signal-accent text-signal-action text-xs font-semibold hover:bg-signal-accent-hover cursor-pointer"
                 >
                   Confirm Restore
                 </button>
@@ -709,7 +709,7 @@ export function SheetsSyncModal({
             className={`rounded-lg px-3.5 py-2.5 text-xs font-medium ${
               notice.kind === 'err'
                 ? 'bg-red-50 text-red-800 border border-red-200'
-                : 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+                : 'bg-signal-cyan/10 text-signal-ink border border-signal-cyan/40'
             }`}
           >
             {notice.text}

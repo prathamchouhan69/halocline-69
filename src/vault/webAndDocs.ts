@@ -102,13 +102,13 @@ export const WEB_AND_DOCS: VaultFile[] = [
     category: 'Web App (.html)',
     summary: 'Living Pond palette, account levels, safe-area navigation and reduced-motion styles.',
     code: `<style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono&family=Noto+Sans+Devanagari&family=Space+Grotesk:wght@500..700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap');
   :root { color-scheme: dark; --abyss:#070a14; --shell:#111626; --ink:#eceaf4; --muted:#b5bfd2; --lumen:#53d8fb; --on-action:#071823; --iris:#a99bff; --brass:#d4a35a; --line:#394359; --warn:#ffb347; --error:#ff9090; }
   :root.day { color-scheme: light; --abyss:#f5f1e8; --shell:#fffdf8; --ink:#171a26; --muted:#4c5160; --lumen:#00647f; --on-action:#fffdf8; --iris:#4f3fb0; --brass:#805300; --line:#bdb4a6; --warn:#8a4b00; --error:#b3261e; }
   * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.55 Inter,'Noto Sans Devanagari',system-ui,sans-serif; background:var(--abyss); color:var(--ink); padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
+  body { margin:0; font:16px/1.55 'Instrument Sans','Noto Sans','Noto Sans Devanagari',system-ui,sans-serif; background:var(--abyss); color:var(--ink); padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
   .topbar { position:sticky; top:0; display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; padding:calc(12px + env(safe-area-inset-top)) 16px 12px; background:var(--shell); border-bottom:1px solid var(--line); z-index:20; }
-  h1,h2,h3 { font-family:'Space Grotesk','Noto Sans Devanagari',system-ui,sans-serif; line-height:1.2; }
+  h1,h2,h3 { font-family:'Bricolage Grotesque','Noto Sans','Noto Sans Devanagari',system-ui,sans-serif; line-height:1.2; }
   .topbar h1 { margin:0; font-size:18px; }
   h2 { font-size:24px; margin:0 0 12px; }
   .mono { font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
@@ -119,7 +119,7 @@ export const WEB_AND_DOCS: VaultFile[] = [
   .index-label { color:var(--brass); font-weight:700; }
   textarea, input:not([type=checkbox]), select { width:100%; min-height:48px; padding:12px; font:inherit; border:1px solid var(--line); border-radius:12px; background:var(--abyss); color:var(--ink); margin-bottom:10px; }
   textarea { resize:vertical; }
-  .btn, .chips button { min-height:48px; border-radius:12px; font:600 15px Inter,system-ui,sans-serif; border:1px solid var(--line); background:var(--shell); color:var(--ink); cursor:pointer; }
+  .btn, .chips button { min-height:48px; border-radius:12px; font:600 15px 'Instrument Sans','Noto Sans',system-ui,sans-serif; border:1px solid var(--line); background:var(--shell); color:var(--ink); cursor:pointer; }
   .btn { width:100%; margin-top:6px; padding:9px 12px; }
   .btn.primary { background:var(--lumen); color:var(--on-action); border-color:var(--lumen); }
   button:disabled { opacity:.65; cursor:not-allowed; }
@@ -438,7 +438,7 @@ export const WEB_AND_DOCS: VaultFile[] = [
    - UCO_LIMIT            = -15000
    - DAILY_CASH_REQUIRED  = true
    - ALLOWED_EMAILS       = your.email@gmail.com
-6. Select \`setupLedger\` in the Apps Script editor and click **Run**. Authorize Google Sheets + external URL fetch permissions.
+6. Select \`setupLedger\` in the Apps Script editor and click **Run**. Authorise Google Sheets + external URL fetch permissions.
 7. Confirm Execution Log outputs \`passed: true\` from \`verifyOpeningBalance()\`:
    - Debtors Principal: ₹3,49,700
    - Pending / Tracked Interest: ₹17,000

@@ -1,14 +1,16 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,500..800;1,500..700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..600&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 @import "./theme/tokens.css";
 @import "./components/ledger-skin.css";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-body: "DM Sans", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", "Noto Sans Devanagari", ui-monospace, monospace;
-  /* Neel Dark Mode — Deep indigo-blue night canvas, strict < 1-2% green (0% default) */
+  /* ṚTA by KARM Typography System — antique-modern organic-tech + Latin Extended (Ṛ) + seamless Devanagari */
+  --font-display: "Bricolage Grotesque", "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-body: "Instrument Sans", "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Noto Sans", "Noto Sans Devanagari", ui-monospace, SFMono-Regular, monospace;
+
+  /* ṚTA Night (Dark) Mode — Deep indigo-obsidian canvas, strictly < 1–2% green (0% default) */
   --color-signal-base: #060b14;
   --color-signal-sidebar: #0a1220;
   --color-signal-panel: #0e1726;
@@ -32,7 +34,7 @@
 
 @utility ledger-day {
   color-scheme: light;
-  /* Neel Light Mode — Crisp sky-tinted slate paper, zero green */
+  /* ṚTA Day (Light) Mode — Crisp sky-tinted slate paper, zero green */
   --color-signal-base: #f3f6fa;
   --color-signal-sidebar: #f8fafd;
   --color-signal-panel: #fcfdff;
@@ -53,24 +55,61 @@
   & .ledger-skin { color-scheme: light; }
 }
 
+@utility ledger-classic {
+  color-scheme: light;
+  /* ṚTA Classic Mode — Antique-modern warm parchment, deep iron-indigo ink & muted brass, zero green */
+  --color-signal-base: #f4efe4;
+  --color-signal-sidebar: #ece5d6;
+  --color-signal-panel: #faf6ee;
+  --color-signal-hero: #e6dfd0;
+  --color-signal-raised: #e9e2d3;
+  --color-signal-track: #d4cab4;
+  --color-signal-line: #c3b69d;
+  --color-signal-ink: #1e1a15;
+  --color-signal-muted: #594f42;
+  --color-signal-accent: #1f3d6b;
+  --color-signal-accent-hover: #162d50;
+  --color-signal-action: #faf6ee;
+  --color-signal-cyan: #244880;
+  --color-signal-blue: #2f4d85;
+  --color-signal-amber: #824906;
+  --color-signal-rose: #8f241f;
+  --color-signal-brass: #734c0c;
+  --color-signal-danger: #8a2232;
+  --color-signal-danger-hover: #6f1a27;
+  & .ledger-skin { color-scheme: light; }
+}
+
 @keyframes ledger-arrive {
   from { opacity: 0; transform: translateY(7px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  html.ledger-day,
+  html.ledger-classic {
+    color-scheme: light;
+  }
+
   html,
   body {
     font-family: var(--font-body);
+    font-size: 16px;
+    line-height: var(--type-body-lh);
     background-color: var(--color-signal-base);
     color: var(--color-signal-ink);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
   }
 
   html[lang="hi"] body {
-    line-height: 1.65;
+    line-height: 1.68;
   }
 
   h1,
@@ -78,15 +117,28 @@
   h3,
   h4 {
     font-family: var(--font-display);
+    font-optical-sizing: auto;
     text-wrap: balance;
   }
 
+  /* Strict tabular numerals for financial alignment across tables, cards, and charts */
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
   }
 
   .font-mono {
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "zero" 1;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "zero" 1;
   }
 
   :where(button, a, input, select, textarea, summary):focus-visible {
@@ -95,8 +147,13 @@
   }
 
   button:not(:disabled) { cursor: pointer; }
+
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 

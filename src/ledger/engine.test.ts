@@ -33,7 +33,8 @@ test('opening balance matches exact verified 01 Jan 2027 totals and balances DR 
   assert.equal(b.netInclConfirmedInterest, 158400);
   assert.deepEqual(b.tbdInterestParties, ['Amit chacha']);
   assert.equal(state.futureMemos.length, 2);
-  assert.equal(state.parties.filter((p) => p.status === 'Settled').length, 5);
+  assert.equal(state.parties.filter((p) => p.status === 'Settled').length, 6);
+  assert.equal(state.parties.find((p) => p.partyCode === 'P0027')?.canonicalName, 'Credit Card');
   assert.equal(b.partyBalances.filter((p) => p.principalReceivable > 0).length, 16);
   assert.equal(b.partyBalances.filter((p) => p.principalPayable > 0).length, 5);
   assert.equal(b.partyBalances.find((p) => p.partyCode === 'P0026')?.canonicalName, 'Scooty');
@@ -203,7 +204,7 @@ test('party duplicate guard blocks duplicate name/mnemonic/phone', () => {
   assert.equal(dup.ok, false);
   const ok = addParty({ mnemonic: 'VIKAS', canonicalName: 'Vikas Verma', phone: '9876543210', type: 'Debtor' }, state);
   assert.equal(ok.ok, true);
-  assert.equal(ok.party?.partyCode, 'P0027');
+  assert.equal(ok.party?.partyCode, 'P0028');
 });
 
 test('promoting MEMO-0001 (Bittu ₹2,700 interest accrued) posts DR INT_EXP / CR INT_PAY, requires net-decrease ack, and marks memo promoted', () => {

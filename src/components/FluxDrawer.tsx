@@ -1,10 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { formatINR } from '../ledger/engine';
 import { buildMonthlyInterestAccrualBreakdown, buildOverdueQueue } from '../ledger/upgrades';
 import type { LedgerBalances, LedgerState } from '../ledger/types';
 import { getCopy } from '../lib/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { BottomSheet, Button } from './ui';
+import { FluxLoadingParticle } from './ui/MotionPrimitives';
 import { Mark } from './Mark';
 
 type FluxMessage = {
@@ -194,9 +195,16 @@ export function FluxDrawer({
   const copy = getCopy(lang);
   const isHi = lang === 'hi';
   const [input, setInput] = useState('');
+  const [thinking, setThinking] = useState(false);
   const [history, setHistory] = useState<FluxMessage[]>(() =>
     answerQuery('attention', state, balances, lang === 'hi'),
   );
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [open, history.length, thinking]);
 
   const quickPrompts = useMemo(
     () => [
@@ -211,11 +219,17 @@ export function FluxDrawer({
 
   const send = (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || thinking) return;
     const userMsg: FluxMessage = { id: `u-${Date.now()}`, role: 'user', body: trimmed };
-    const replies = answerQuery(trimmed, state, balances, isHi);
-    setHistory((prev) => [...prev.slice(-6), userMsg, ...replies]);
+    setHistory((prev) => [...prev.slice(-6), userMsg]);
     setInput('');
+    setThinking(true);
+    // Transient active state for Video 13 Flux particle feedback (zero idle loop).
+    window.setTimeout(() => {
+      const replies = answerQuery(trimmed, state, balances, isHi);
+      setHistory((prev) => [...prev.slice(-6), ...replies]);
+      setThinking(false);
+    }, 280);
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -274,24 +288,28 @@ export function FluxDrawer({
                   : 'text-signal-accent';
             return (
               <div key={msg.id} className={`rounded-2xl border p-4 text-sm ${toneClass}`}>
-                <p className={`flex items-center gap-1.5 text-xs font-semibold ${tagTone}`}>
-                  <Mark name={msg.kind === 'approval' ? 'warning' : msg.kind === 'suggestion' ? 'assist' : 'check'} className="size-3.5" />
+                <p className={`flex items-center gap-1.5 text-xs font-semibold tracking-wide ${tagTone}`}>
+                  <Mark
+                    name={msg.kind === 'approval' ? 'warning' : msg.kind === 'suggestion' ? 'fluxResponding' : 'success'}
+                    state={msg.kind === 'approval' ? 'warning' : msg.kind === 'suggestion' ? 'default' : 'success'}
+                    className="size-4 shrink-0"
+                  />
                   <span>{tagLabel}</span>
                 </p>
-                {msg.heading && <p className="mt-1.5 font-display font-semibold text-signal-ink">{msg.heading}</p>}
-                <p className="mt-1 text-signal-muted leading-relaxed">{msg.body}</p>
+                {msg.heading && <p className="flux-question mt-1.5">{msg.heading}</p>}
+                <p className={msg.kind === 'suggestion' ? 'flux-guidance mt-1' : 'flux-response mt-1'}>{msg.body}</p>
                 {msg.metrics && msg.metrics.length > 0 && (
                   <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-signal-line pt-3">
                     {msg.metrics.map((m) => (
                       <div key={m.label}>
                         <dt className="text-xs text-signal-muted">{m.label}</dt>
-                        <dd className="font-mono tabular-nums text-sm font-semibold text-signal-ink">{m.value}</dd>
+                        <dd className="rta-type-financial text-sm font-semibold text-signal-ink">{m.value}</dd>
                       </div>
                     ))}
                   </dl>
                 )}
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  {msg.source && <span className="text-xs text-signal-muted">{msg.source}</span>}
+                  {msg.source && <span className="flux-meta">{msg.source}</span>}
                   {msg.actionLabel && msg.actionTarget && (
                     <Button
                       type="button"
@@ -310,6 +328,15 @@ export function FluxDrawer({
               </div>
             );
           })}
+          {thinking && (
+            <div className="rounded-2xl border border-signal-accent/35 bg-signal-hero/35 px-4 py-3">
+              <FluxLoadingParticle
+                active={thinking}
+                label={isHi ? 'खाता पढ़ा जा रहा है…' : 'Reading verified ledger…'}
+              />
+            </div>
+          )}
+          <div ref={threadEndRef} aria-hidden="true" />
         </div>
 
         <form onSubmit={handleSubmit} className="flex gap-2 border-t border-signal-line pt-3">
@@ -320,13 +347,17 @@ export function FluxDrawer({
             placeholder={copy.flux.placeholder}
             className="min-h-11 min-w-0 flex-1 rounded-xl border border-signal-line bg-signal-base px-3 text-sm text-signal-ink placeholder:text-signal-muted"
           />
-          <Button type="submit" variant="primary" haptic>
-            <Mark name="flux" className="size-4" />
+          <Button type="submit" variant="primary" disabled={thinking} haptic>
+            <Mark
+              name={thinking ? 'fluxThinking' : 'flux'}
+              state={thinking ? 'flux-thinking' : 'default'}
+              className="size-4"
+            />
             {copy.flux.ask}
           </Button>
         </form>
 
-        <p className="text-xs leading-relaxed text-signal-muted">{copy.flux.offlineNote}</p>
+        <p className="flux-meta leading-relaxed">{copy.flux.offlineNote}</p>
       </div>
     </BottomSheet>
   );
